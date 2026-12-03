@@ -1,0 +1,7 @@
+dist
+node_modules
+.local-data
+package-lock.json
+docs/blueprints
+n8n/*.json
+*.pdf

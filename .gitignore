@@ -2,3 +2,9 @@ node_modules/
 dist/
 .sites-local/
 *.log
+.local-data/
+.env*
+!.env.example
+
+# Archive of documents, PDFs, old SQL and old unused code (not part of the platform)
+Unwanted/

@@ -107,7 +107,7 @@
   font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #65765d;
+  color: #5f6f58;
   font-weight: 700;
 }
 .ip-heading h1 {
@@ -168,7 +168,7 @@
 }
 .ip-facts span {
   font-size: 12px;
-  color: #7a8578;
+  color: #6d776b;
 }
 .ip-layout {
   display: grid;
@@ -205,7 +205,7 @@
   line-height: 1.9;
 }
 .ip-muted {
-  color: #738071;
+  color: #6c786a;
   font-size: 12px !important;
   line-height: 1.7;
 }
@@ -226,7 +226,7 @@
 .ip-service p {
   margin: 0;
   font-size: 11px;
-  color: #7b8577;
+  color: #6e776a;
 }
 .ip-service > strong {
   margin-left: auto;
@@ -259,7 +259,7 @@
   border-color: #dce5cd;
 }
 .ip-booking p {
-  color: #64735d;
+  color: #606e59;
 }
 .ip-cta {
   background: #284c39;
@@ -279,7 +279,7 @@
   display: block;
   font-size: 11px;
   text-align: center;
-  color: #6f7c65;
+  color: #626d59;
 }
 .ip-section-title {
   display: flex;
@@ -314,7 +314,7 @@
   text-align: center;
 }
 .ip-calendar-grid small {
-  color: #7b8676;
+  color: #6e786a;
   font-size: 10px;
   padding: 7px 0;
 }
@@ -329,7 +329,7 @@
   justify-content: center;
   gap: 3px;
   font-size: 12px !important;
-  color: #869080;
+  color: #6a7364;
 }
 .ip-day i {
   width: 4px;
@@ -352,7 +352,7 @@
 }
 .ip-day.booked {
   background: #f6e9e6;
-  color: #9d6256;
+  color: #925b50;
 }
 .ip-day.booked i {
   background: #b87363;
@@ -367,7 +367,7 @@
   gap: 8px 14px;
   margin: 20px 0 10px;
   font-size: 10px;
-  color: #788371;
+  color: #6e7868;
 }
 .ip-legend span {
   display: flex;
@@ -390,7 +390,7 @@
 }
 .ip-disclosure {
   font-size: 11px;
-  color: #7c8578;
+  color: #697166;
   padding: 0 8px;
   line-height: 1.8;
 }
@@ -409,7 +409,7 @@
   letter-spacing: 0.08em;
   display: flex;
   justify-content: space-between;
-  color: #718069;
+  color: #65735e;
 }
 .ip-footer span {
   letter-spacing: 0;

@@ -3,8 +3,7 @@ REQUEST DETAILS: everything about one inspection request for the client or
 the inspector: times, fee, proposals, actions (accept, reschedule, cancel,
 start, report), files, questions and activity history.
 After the report is delivered the inspector's part is done, and the client
-reviews it: "Everything is OK" (All done) or "I have a question". Payment is
-shown as coming soon.
+reviews it: "Everything is OK" (All done) or "I have a question".
 */
 import "../styles/bookings.css";
 import CustomReportDialog from "./CustomReportDialog.jsx";
@@ -14,7 +13,6 @@ import {
   Check,
   CircleCheck,
   CircleHelp,
-  CreditCard,
   FileText,
   MessageSquare,
   Reply,
@@ -527,10 +525,6 @@ export default function RequestDetail({
                   </small>
                 </p>
               )}
-              <p className="bk-review-pay">
-                <CreditCard size={15} aria-hidden="true" /> Payment: online
-                payment is coming soon.
-              </p>
             </div>
           )}
           <ErrorNotice error={error} />
@@ -680,28 +674,6 @@ export default function RequestDetail({
                   ? "Ask another question"
                   : "I have a question"}
               </button>
-            </section>
-          )}
-          {!inspector && stage && (
-            <section className="bk-pay" aria-labelledby="pay-title">
-              <h4 id="pay-title">Payment</h4>
-              <div className="bk-client-report">
-                <CreditCard size={18} aria-hidden="true" />
-                <div>
-                  <strong>Inspection fee</strong>
-                  <small>{money(r.price)}</small>
-                </div>
-                <span className="bk-report-pill is-soon">Coming soon</span>
-              </div>
-              <button disabled title="Online payment is coming soon">
-                {r.price === null || r.price === undefined
-                  ? "Pay now"
-                  : "Pay " + money(r.price)}
-              </button>
-              <small>
-                Online payment is coming soon. For now, pay your inspector as
-                agreed.
-              </small>
             </section>
           )}
           {!inspector && stage === "all_done" && (

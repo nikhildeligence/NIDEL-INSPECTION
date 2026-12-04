@@ -130,7 +130,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  color: #7a8572;
+  color: #6c7665;
   font-size: 13px;
 }
 .account-main > header span a {
@@ -149,7 +149,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   padding: 50px 0;
 }
 .account-heading .eyebrow {
-  color: #80906d;
+  color: #6a785b;
   font-size: 11px;
 }
 .account-heading h2 {
@@ -159,7 +159,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .account-heading p {
   font-size: 16px;
-  color: #7b8574;
+  color: #6d7667;
   line-height: 1.7;
 }
 .account-form {
@@ -271,12 +271,12 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .role-option > span {
   font-size: 12px;
-  color: #7c8a6e;
+  color: #66715a;
 }
 .role-explanation {
   font-size: 12px;
   line-height: 1.6;
-  color: #859075;
+  color: #6d775f;
   margin-top: -8px;
 }
 .password-input {
@@ -297,7 +297,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .field-hint {
   font-size: 12px;
-  color: #849271;
+  color: #6b775b;
   margin-top: -12px;
   line-height: 1.6;
 }
@@ -328,7 +328,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .local-account-note {
   font-size: 12px;
-  color: #869278;
+  color: #6c7760;
   line-height: 1.7;
   text-align: center;
 }
@@ -341,7 +341,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   padding-top: 21px;
   margin-top: 25px;
   font-size: 12px;
-  color: #869278;
+  color: #6c7760;
 }
 .account-footer {
   padding: 0;
@@ -349,7 +349,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   justify-content: space-between;
   gap: 15px;
   font-size: 11px;
-  color: #89957c;
+  color: #6c7761;
 }
 .account-footer span {
   font-size: 11px;

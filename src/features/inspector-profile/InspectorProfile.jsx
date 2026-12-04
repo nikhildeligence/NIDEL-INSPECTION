@@ -171,7 +171,17 @@ export default function InspectorProfile({
   const heading = useRef(null),
     fileInput = useRef(null),
     revision = useRef(0),
-    saving = useRef(false);
+    saving = useRef(false),
+    stepsStrip = useRef(null);
+  // On narrow screens the step list scrolls sideways: keep the current step in view.
+  useEffect(() => {
+    const strip = stepsStrip.current,
+      active = strip?.querySelector('[aria-current="step"]');
+    if (!active || strip.scrollWidth <= strip.clientWidth) return;
+    const box = strip.getBoundingClientRect(),
+      item = active.getBoundingClientRect();
+    strip.scrollLeft += item.left - box.left - (box.width - item.width) / 2;
+  }, [step, loading]);
   // Measure valid sections, not visited screens.
   const pct = completion(data);
   // Load the saved draft/version/status. Failure blocks saving to protect existing data.
@@ -465,7 +475,11 @@ export default function InspectorProfile({
             <Save size={17} /> Save & exit
           </button>
         </div>
-        <nav className="profile-steps" aria-label="Profile setup steps">
+        <nav
+          className="profile-steps"
+          ref={stepsStrip}
+          aria-label="Profile setup steps"
+        >
           {STEPS.map((name, i) => {
             const Icon = ICONS[i],
               done = i < 5 && validateStep(data, i).length === 0;

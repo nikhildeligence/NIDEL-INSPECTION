@@ -50,6 +50,11 @@
   color: #fff;
   border-color: #284c39;
 }
+/* Dark buttons stay dark on hover (the light hover above made their white text unreadable). */
+.bk-root .bk-primary:hover {
+  background: #1d3b2b;
+  border-color: #1d3b2b;
+}
 .bk-root button:focus-visible,
 .bk-root a:focus-visible {
   outline: 3px solid #bd904b;
@@ -90,12 +95,12 @@
 .bk-root p,
 .bk-public p {
   margin: 8px 0 18px;
-  color: #68776d;
+  color: #616f66;
 }
 .bk-root small,
 .bk-public small {
   font-size: 12px;
-  color: #788477;
+  color: #657065;
   display: block;
 }
 .bk-root a,
@@ -136,11 +141,12 @@
 .bk-eyebrow {
   font-size: 10px;
   letter-spacing: 1.8px;
-  color: #829078;
+  color: #68745f;
   font-weight: 700;
 }
 .bk-sidebar button {
   justify-content: flex-start;
+  text-align: left;
   border: 0;
   background: transparent;
 }
@@ -166,7 +172,7 @@
   padding: 26px 0;
   border-bottom: 1px solid #e0e5da;
   font-size: 12px;
-  color: #788477;
+  color: #657065;
 }
 .bk-welcome {
   display: flex;
@@ -226,7 +232,7 @@
 }
 .bk-facts span {
   font-size: 12px;
-  color: #788477;
+  color: #657065;
 }
 .bk-actions {
   display: flex;
@@ -307,7 +313,7 @@
 .bk-empty {
   padding: 55px 20px;
   text-align: center;
-  color: #7d8978;
+  color: #6d7869;
 }
 .bk-empty svg {
   margin: auto;
@@ -366,7 +372,7 @@
   border-bottom: 1px solid #e3e7dd;
   padding-bottom: 22px;
   margin-bottom: 27px;
-  color: #87917f;
+  color: #6f7867;
   font-size: 13px;
 }
 .bk-steps .current {
@@ -396,7 +402,7 @@
 }
 .bk-footer {
   padding: 20px 0 30px;
-  color: #8a9583;
+  color: #687362;
   font-size: 12px;
   display: flex;
   gap: 8px;
@@ -418,7 +424,7 @@
 .bk-detail .bk-report-number {
   margin-top: 4px;
   font-size: 13px;
-  color: #68776d;
+  color: #616f66;
 }
 .bk-detail .bk-report-number strong {
   color: #284c39;
@@ -741,7 +747,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #74806f;
+  color: #6d7868;
   white-space: nowrap;
   padding: 11px 16px;
   font-size: 13px;
@@ -777,7 +783,7 @@
 }
 .bk-detail-card h4 {
   font-size: 12px;
-  color: #74806c;
+  color: #6d7865;
   margin: 22px 0 10px;
   font-weight: 500;
 }
@@ -791,7 +797,7 @@
 .bk-detail-card > header p,
 .bk-muted {
   font-size: 12px;
-  color: #74806f;
+  color: #6d7868;
 }
 .bk-detail-grid {
   display: grid;
@@ -800,7 +806,7 @@
   margin: 0;
 }
 .bk-detail-grid dt {
-  color: #7b8674;
+  color: #6c7666;
   font-size: 12px;
   margin-bottom: 5px;
 }
@@ -918,7 +924,7 @@
 .bk-root .bk-report-choice .bk-report-choice-cancel {
   border: 0;
   background: none;
-  color: #68776d;
+  color: #616f66;
   padding: 6px;
 }
 .bk-root .bk-action-danger {
@@ -936,7 +942,9 @@
 .bk-assignment-actions .bk-action-form {
   padding: 18px 0 0;
   margin-top: 20px;
+  border: 0;
   border-top: 1px solid #dce4d3;
+  border-radius: 0;
   background: transparent;
 }
 .bk-assignment-actions .bk-action-form h3 {
@@ -995,7 +1003,7 @@
 }
 .bk-assignment .bk-history small {
   font-size: 11px;
-  color: #8a9383;
+  color: #6e7768;
   display: block;
 }
 .bk-assignment .bk-history p {
@@ -1013,7 +1021,7 @@
 }
 .bk-assignment .bk-detail-supporting > div > p {
   font-size: 13px;
-  color: #75816d;
+  color: #6d7866;
   line-height: 1.7;
 }
 .bk-assignment .bk-detail-supporting .bk-files li {
@@ -1062,8 +1070,11 @@
     border-right: 0;
     border-bottom: 1px solid #e1e7d9;
   }
+  /* Phones: the four tabs wrap onto two lines so Messages & activity stays visible. */
   .bk-detail-tabs {
     gap: 3px;
+    flex-wrap: wrap;
+    overflow-x: visible;
   }
   .bk-root .bk-detail-tabs button {
     padding: 9px 11px;
@@ -1155,7 +1166,7 @@
   gap: 7px;
   margin: 7px 0 0;
   font-size: 12px;
-  color: #727b65;
+  color: #6c745f;
 }
 .bk-start-summary {
   display: grid;
@@ -1168,7 +1179,7 @@
 }
 .bk-start-summary dt {
   font-size: 11px;
-  color: #77816e;
+  color: #6a7362;
   margin-bottom: 4px;
 }
 .bk-start-summary dd {
@@ -1177,8 +1188,9 @@
   margin: 0;
 }
 .bk-start-summary small {
+  font-weight: 400;
   font-size: 11px;
-  color: #7d8674;
+  color: #6b7263;
   display: block;
 }
 .bk-start-summary > div:last-child {
@@ -1348,7 +1360,7 @@
 }
 .bk-report-drop-button small {
   font-size: 12px;
-  color: #7b8570;
+  color: #68705e;
 }
 .bk-report-file {
   display: flex;
@@ -1462,7 +1474,7 @@
 .bk-progress {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   margin: 18px 0 6px;
   padding: 0;
@@ -1475,7 +1487,7 @@
   border: 1px solid #e1e8d6;
   border-radius: 12px;
   background: #fff;
-  color: #788477;
+  color: #657065;
   min-width: 0;
 }
 .bk-progress li strong {
@@ -1500,7 +1512,7 @@
   font-size: 12px;
   font-weight: 700;
   background: #eef1ea;
-  color: #788477;
+  color: #657065;
 }
 .bk-progress li.is-done {
   background: #f3f8f2;
@@ -1517,15 +1529,6 @@
 .bk-progress li.is-current .bk-progress-dot {
   background: #284837;
   color: #fff;
-}
-/* Payment: shown, but not started yet */
-.bk-progress li.is-soon {
-  border-style: dashed;
-  background: #faf8fd;
-}
-.bk-progress li.is-soon .bk-progress-dot {
-  background: #f0eafa;
-  color: #5b3fa0;
 }
 .bk-progress-closed {
   margin: 14px 0 4px;
@@ -1568,7 +1571,7 @@
 .bk-client-report small {
   display: block;
   font-size: 12px;
-  color: #788477;
+  color: #657065;
 }
 .bk-report-pill {
   flex: none;
@@ -1577,7 +1580,7 @@
   border-radius: 999px;
   padding: 2px 9px;
   background: #eef1ee;
-  color: #68776d;
+  color: #616f66;
 }
 .bk-report-pill.is-ready {
   background: #e7f4eb;
@@ -1609,9 +1612,8 @@
   }
 }
 
-/* After the report: the client's review, payment (coming soon) and All done */
-.bk-review,
-.bk-pay {
+/* After the report: the client's review and All done */
+.bk-review {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1623,12 +1625,7 @@
   border-radius: 10px;
   background: #f7f9f3;
 }
-.bk-pay {
-  padding-top: 16px;
-  border-top: 1px solid #dce4d3;
-}
-.bk-review h4,
-.bk-pay h4 {
+.bk-review h4 {
   margin: 0 0 2px;
   font-size: 15px;
   display: flex;
@@ -1647,10 +1644,9 @@
   display: block;
   margin-top: 3px;
   font-size: 12px;
-  color: #788477;
+  color: #657065;
 }
 .bk-root .bk-review button,
-.bk-root .bk-pay button,
 .bk-root .bk-review-status button {
   width: 100%;
   justify-content: center;
@@ -1661,15 +1657,6 @@
 }
 .bk-review.is-all_done h4 {
   color: #2f7a4b;
-}
-.bk-pay > small {
-  font-size: 12px;
-  color: #788477;
-  line-height: 1.4;
-}
-.bk-root .bk-pay button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 /* Inspector: the report is delivered, where the client's review stands */
 .bk-review-status {
@@ -1696,13 +1683,6 @@
   align-items: center;
   font-weight: 600;
   color: #2f7a4b;
-}
-.bk-review-status .bk-review-pay {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 12px;
-  color: #788477;
 }
 /* Count on the inspector's list filters */
 .bk-filter-count {

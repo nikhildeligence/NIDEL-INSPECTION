@@ -40,6 +40,31 @@ const CaptureRoute = lazy(() =>
     default: m.CaptureRoute,
   })),
 );
+// Where an address must send the person instead, or "" to stay: signed-out
+// visitors go to login, and each role goes to its own workspace.
+function redirectFor(path, user, failure, bookingQuery) {
+  const protectedRoute =
+    path.startsWith("/dashboard") ||
+    path.startsWith("/inspector/") ||
+    path.startsWith("/client/");
+  if (user && ["/login", "/signup", "/auth/callback"].includes(path))
+    return user.role === "inspector"
+      ? "/inspector/start"
+      : "/dashboard/client" + bookingQuery;
+  if (user && path.startsWith("/inspector/") && user.role !== "inspector")
+    return "/dashboard/client";
+  if (user && path.startsWith("/client/") && user.role !== "client")
+    return "/dashboard/" + user.role;
+  if (
+    user &&
+    path.startsWith("/dashboard") &&
+    path !== "/dashboard/" + user.role
+  )
+    return "/dashboard/" + user.role;
+  if (!user && protectedRoute && !failure) return "/login" + bookingQuery;
+  return "";
+}
+
 // Shared logo linking to the homepage.
 // Track the URL, signed-in user, startup loading state and account errors.
 export function AppRouter({ Home }) {
@@ -92,38 +117,14 @@ export function AppRouter({ Home }) {
       window.removeEventListener("popstate", pop);
     };
   }, []);
+  // Protected screens require login. Redirect users to the workspace matching their saved role.
+  const redirect =
+    loading || path === "/"
+      ? ""
+      : redirectFor(path, user, failure, bookingQuery);
   useEffect(() => {
-    if (loading || path === "/") return;
-    // Protected screens require login. Redirect users to the workspace matching their saved role.
-    const protectedRoute =
-      path.startsWith("/dashboard") ||
-      path.startsWith("/inspector/") ||
-      path.startsWith("/client/");
-    if (user && ["/login", "/signup", "/auth/callback"].includes(path))
-      navigate(
-        user.role === "inspector"
-          ? "/inspector/start"
-          : "/dashboard/client" + bookingQuery,
-        true,
-      );
-    else if (
-      user &&
-      path.startsWith("/inspector/") &&
-      user.role !== "inspector"
-    )
-      navigate("/dashboard/client", true);
-    else if (user && path.startsWith("/client/") && user.role !== "client")
-      navigate("/dashboard/" + user.role, true);
-    else if (
-      user &&
-      path.startsWith("/dashboard") &&
-      path !== "/dashboard/" + user.role
-    )
-      navigate("/dashboard/" + user.role, true);
-    else if (!user && protectedRoute && !failure)
-      navigate("/login" + bookingQuery, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- bookingQuery comes from the address, which changes with path
-  }, [user, loading, path, failure]);
+    if (redirect) navigate(redirect, true);
+  }, [redirect]);
   useEffect(() => {
     if (path !== "/")
       document.title =
@@ -205,7 +206,9 @@ export function AppRouter({ Home }) {
       />
     );
   // Wait for session restoration before rendering the account/workspace screens below.
-  if (loading)
+  // While a redirect is on its way, show the loading screen rather than the
+  // wrong page for a split second.
+  if (loading || redirect)
     return (
       <div className="auth-loading" role="status">
         <Brand />

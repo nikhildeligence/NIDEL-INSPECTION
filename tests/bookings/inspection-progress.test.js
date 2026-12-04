@@ -30,12 +30,10 @@ test("client progress follows the booking from request to report", () => {
     "Confirmed",
     "Inspection",
     "Report ready",
-    "Payment",
     "All done",
   ]);
   assert.deepEqual(view({ status: "requested" }).done, [
     true,
-    false,
     false,
     false,
     false,
@@ -48,7 +46,7 @@ test("client progress follows the booking from request to report", () => {
   );
 
   const confirmed = view({ status: "confirmed" });
-  assert.deepEqual(confirmed.done, [true, true, false, false, false, false]);
+  assert.deepEqual(confirmed.done, [true, true, false, false, false]);
   assert.equal(confirmed.current, 2);
   assert.match(confirmed.notes[1], /Dec 1, 2026/);
   assert.equal(confirmed.notes[2], "On the appointment day");
@@ -57,36 +55,34 @@ test("client progress follows the booking from request to report", () => {
     status: "in_progress",
     started_at: "2026-12-01T15:28:00Z",
   });
-  assert.deepEqual(started.done, [true, true, false, false, false, false]);
+  assert.deepEqual(started.done, [true, true, false, false, false]);
   assert.equal(started.current, 2);
   assert.match(started.notes[2], /^Started Dec 1, 2026/);
 
   // Report delivered: the client's next step is to say if everything is OK.
-  // Payment is shown as coming soon and is skipped for now.
   const ready = view({
     status: "completed",
     started_at: "2026-12-01T15:28:00Z",
   });
-  assert.deepEqual(ready.done, [true, true, true, true, false, false]);
-  assert.equal(ready.current, 5);
+  assert.deepEqual(ready.done, [true, true, true, true, false]);
+  assert.equal(ready.current, 4);
   assert.equal(ready.notes[3], "Open it in Your reports");
-  assert.equal(ready.notes[4], "Online payment coming soon");
-  assert.equal(ready.notes[5], "Tell your inspector if everything is OK");
+  assert.equal(ready.notes[4], "Tell your inspector if everything is OK");
 
   const asked = view({
     status: "completed",
     question_open_at: "2026-12-02T10:00:00Z",
   });
-  assert.equal(asked.current, 5);
-  assert.equal(asked.notes[5], "After your question is answered");
+  assert.equal(asked.current, 4);
+  assert.equal(asked.notes[4], "After your question is answered");
 
   const done = view({
     status: "completed",
     client_done_at: "2026-12-02T12:00:00Z",
   });
-  assert.deepEqual(done.done, [true, true, true, true, false, true]);
+  assert.deepEqual(done.done, [true, true, true, true, true]);
   assert.equal(done.current, -1);
-  assert.equal(done.notes[5], "You confirmed everything is OK");
+  assert.equal(done.notes[4], "You confirmed everything is OK");
 });
 
 test("after the report: review stage, badges and the inspector's filters", () => {
@@ -133,5 +129,5 @@ test("after the report: review stage, badges and the inspector's filters", () =>
 
 test("a new proposal on a confirmed booking keeps it confirmed", () => {
   const v = view({ status: "proposed", prior_status: "confirmed" });
-  assert.deepEqual(v.done, [true, true, false, false, false, false]);
+  assert.deepEqual(v.done, [true, true, false, false, false]);
 });

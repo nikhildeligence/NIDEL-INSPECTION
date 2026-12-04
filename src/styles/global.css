@@ -224,7 +224,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #7b867b;
+  color: #6c766c;
   font-size: 11px;
   margin-top: 31px;
 }
@@ -391,7 +391,7 @@ h1 {
   align-items: center;
   font-size: 9px;
   letter-spacing: 1.3px;
-  color: #87937e;
+  color: #6c7763;
 }
 .art-bottom span + span {
   letter-spacing: 0;
@@ -408,7 +408,7 @@ h1 {
 }
 .principles .shell > span {
   font-size: 13px;
-  color: #788472;
+  color: #6b7666;
 }
 .principles .shell > div {
   display: flex;
@@ -436,7 +436,7 @@ h2 {
 .approach-right p {
   font-size: 15px;
   line-height: 1.85;
-  color: #73806f;
+  color: #6b7767;
 }
 .approach-right p + p {
   margin-top: 15px;
@@ -457,7 +457,7 @@ h2 {
 }
 .muted-label {
   font-size: 12px;
-  color: #89917f;
+  color: #6e7665;
 }
 .workflow-grid {
   display: grid;
@@ -477,7 +477,7 @@ h2 {
   align-items: center;
   justify-content: center;
   gap: 25px;
-  color: #648456;
+  color: #516b46;
   overflow: hidden;
 }
 .workflow-card:nth-child(2) .workflow-visual {
@@ -489,7 +489,7 @@ h2 {
 .workflow-card .eyebrow {
   font-size: 9px;
   letter-spacing: 1.6px;
-  color: #7d8d70;
+  color: #6a775f;
 }
 .workflow-card h3 {
   font-size: 19px;
@@ -497,7 +497,7 @@ h2 {
   margin: 12px 0;
 }
 .workflow-card p {
-  color: #798472;
+  color: #6c7666;
   font-size: 14px;
   line-height: 1.8;
   max-width: 340px;
@@ -585,7 +585,7 @@ h2 {
 }
 .audience-title p {
   font-size: 14px;
-  color: #7c8874;
+  color: #6c7665;
   max-width: 300px;
   line-height: 1.8;
 }
@@ -608,7 +608,7 @@ h2 {
 }
 .audience-options p {
   font-size: 14px;
-  color: #7b8674;
+  color: #6c7666;
   line-height: 1.8;
   margin-top: 10px;
   max-width: 330px;
@@ -618,7 +618,7 @@ h2 {
   font-size: 9px;
   letter-spacing: 1.5px;
   margin-top: 15px;
-  color: #7b8d68;
+  color: #697858;
 }
 .closing {
   background: #183f32;
@@ -680,11 +680,11 @@ footer .logo-check {
 }
 footer > span {
   font-size: 12px;
-  color: #87927e;
+  color: #697261;
 }
 footer small {
   font-size: 11px;
-  color: #87927e;
+  color: #697261;
 }
 /* Rules for dialog: matches this className/element in JSX. */
 dialog {
@@ -1286,5 +1286,55 @@ footer small {
   }
   .hero-description {
     font-size: 16px;
+  }
+}
+
+/* Touch screens: small text links and icon buttons get a bigger, invisible tap
+   area so a finger can hit them easily. They look exactly the same. */
+@media (pointer: coarse) {
+  .login,
+  .mobile-toggle,
+  .desktop-nav > a,
+  .account-main > header a,
+  .bk-back-link,
+  .iw-next button,
+  .iw-mobile-logout,
+  .iw-sidebar-bottom button,
+  .profile-back,
+  .save-draft-link,
+  .sidebar-checklist button,
+  .review-checks > button,
+  .rb-root .rb-mode-footer .rb-link {
+    position: relative;
+  }
+  .login::after,
+  .mobile-toggle::after,
+  .desktop-nav > a::after,
+  .account-main > header a::after,
+  .bk-back-link::after,
+  .iw-next button::after,
+  .iw-mobile-logout::after,
+  .iw-sidebar-bottom button::after,
+  .profile-back::after,
+  .save-draft-link::after,
+  .sidebar-checklist button::after,
+  .review-checks > button::after,
+  .rb-root .rb-mode-footer .rb-link::after {
+    content: "";
+    position: absolute;
+    inset: -12px -6px;
+  }
+  .iw-mobile-logout::after {
+    inset: -12px;
+  }
+  /* Items in lists sit close together: grow only into the gap between them. */
+  .sidebar-checklist button::after {
+    inset: -6px 0;
+  }
+  .review-checks > button::after {
+    inset: -8px 0;
+  }
+  .rb-root .rb-mode-footer .rb-link::after {
+    inset: -4px -6px;
   }
 }

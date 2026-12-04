@@ -1,10 +1,9 @@
 /*
 INSPECTION PROGRESS (client view): where the booking is, in simple steps:
-Requested → Confirmed → Inspection → Report ready → Payment → All done.
-Payment is shown as "coming soon" until online payment is added.
+Requested → Confirmed → Inspection → Report ready → All done.
 */
 import React from "react";
-import { Check, Clock } from "lucide-react";
+import { Check } from "lucide-react";
 import { progressSteps } from "../model/booking-model.js";
 
 export default function InspectionProgress({ request: r }) {
@@ -21,25 +20,11 @@ export default function InspectionProgress({ request: r }) {
       {steps.map((s, i) => (
         <li
           key={s.label}
-          className={
-            s.done
-              ? "is-done"
-              : i === current
-                ? "is-current"
-                : s.soon
-                  ? "is-soon"
-                  : ""
-          }
+          className={s.done ? "is-done" : i === current ? "is-current" : ""}
           aria-current={i === current ? "step" : undefined}
         >
           <span className="bk-progress-dot" aria-hidden="true">
-            {s.done ? (
-              <Check size={14} />
-            ) : s.soon ? (
-              <Clock size={13} />
-            ) : (
-              i + 1
-            )}
+            {s.done ? <Check size={14} /> : i + 1}
           </span>
           <span>
             <strong>{s.label}</strong>

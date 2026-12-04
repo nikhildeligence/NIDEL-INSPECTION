@@ -7,7 +7,6 @@
 --   * "I have a question" (action 'question'), or any client message: question_open_at is set, and the
 --     inspector sees "Question to answer" until they reply with a message.
 --   * "Everything is OK" (action 'client_done'): client_done_at is set and the inspection is All done.
--- Payment is shown in the app as "coming soon" for now; it does not hold back All done.
 -- Nothing else changes: delivering, replacing and removing reports work as before.
 
 alter table public.inspection_requests add column if not exists client_done_at timestamptz;

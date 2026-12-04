@@ -89,18 +89,22 @@ export default function InspectionStartDialog({
             <dl className="bk-start-summary">
               <div>
                 <dt>Property</dt>
-                <dd>{request.details.address}</dd>
-                <small>
-                  {request.details.city}, {request.details.province}
-                </small>
+                <dd>
+                  {request.details.address}
+                  <small>
+                    {request.details.city}, {request.details.province}
+                  </small>
+                </dd>
               </div>
               <div>
                 <dt>Scheduled appointment</dt>
-                <dd>{formatTime(request.starts_at, request.timezone)}</dd>
-                <small>
-                  Until {formatTime(request.ends_at, request.timezone)} ·{" "}
-                  {request.timezone}
-                </small>
+                <dd>
+                  {formatTime(request.starts_at, request.timezone)}
+                  <small>
+                    Until {formatTime(request.ends_at, request.timezone)} ·{" "}
+                    {request.timezone}
+                  </small>
+                </dd>
               </div>
               <div>
                 <dt>Inspection reference</dt>

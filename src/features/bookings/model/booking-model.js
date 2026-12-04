@@ -340,9 +340,8 @@ export function inFilter(r, filter) {
   return true;
 }
 
-// Client progress: Requested → Confirmed → Inspection → Report ready → Payment → All done.
-// Payment is shown as "coming soon" and does not hold back All done yet.
-// Returns the steps (label, note, done, soon) and the index of the current one.
+// Client progress: Requested → Confirmed → Inspection → Report ready → All done.
+// Returns the steps (label, note, done) and the index of the current one.
 export function progressSteps(r) {
   const confirmed =
     ["confirmed", "in_progress", "completed"].includes(r.status) ||
@@ -373,12 +372,6 @@ export function progressSteps(r) {
       done: r.status === "completed",
     },
     {
-      label: "Payment",
-      note: "Online payment coming soon",
-      done: false,
-      soon: true,
-    },
-    {
       label: "All done",
       note:
         stage === "all_done"
@@ -391,6 +384,6 @@ export function progressSteps(r) {
       done: stage === "all_done",
     },
   ];
-  const current = steps.findIndex((s) => !s.done && !s.soon);
+  const current = steps.findIndex((s) => !s.done);
   return { steps, current };
 }

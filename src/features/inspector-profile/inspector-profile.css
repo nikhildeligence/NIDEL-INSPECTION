@@ -23,7 +23,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   align-items: center;
   gap: 20px;
   font-size: 14px;
-  color: #788570;
+  color: #6b7764;
 }
 .profile-avatar {
   width: 40px;
@@ -41,7 +41,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .profile-back {
   font-size: 13px;
-  color: #76856b;
+  color: #66735c;
   margin-top: 30px;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -54,7 +54,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   padding: 27px 0 35px;
 }
 .profile-intro .eyebrow {
-  color: #83966c;
+  color: #657453;
   font-size: 11px;
 }
 .profile-intro h1 {
@@ -65,7 +65,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .profile-intro p {
   font-size: 16px;
-  color: #7c8871;
+  color: #69735f;
 }
 .profile-secondary {
   background: #fff;
@@ -100,7 +100,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   text-align: left;
   font-size: 12px;
   border-radius: 6px;
-  color: #7b8971;
+  color: #6b7762;
 }
 .profile-steps > button small {
   display: block;
@@ -147,7 +147,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .profile-step-heading > span {
   font-size: 11px;
-  color: #98a28a;
+  color: #69735b;
   letter-spacing: 1px;
 }
 .profile-step-heading h2 {
@@ -175,7 +175,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .profile-card-title p {
   font-size: 14px;
-  color: #859177;
+  color: #6d7861;
   line-height: 1.7;
   margin-top: 8px;
   max-width: 690px;
@@ -241,7 +241,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .profile-field input:read-only {
   background: #f6f8f2;
-  color: #91a080;
+  color: #677557;
 }
 .profile-field input::placeholder,
 .profile-field textarea::placeholder {
@@ -249,14 +249,14 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .profile-field small {
   font-size: 12px;
-  color: #919b83;
+  color: #6e7861;
   line-height: 1.6;
   font-weight: 400;
 }
 .profile-counter {
   display: block;
   text-align: right;
-  color: #95a084;
+  color: #6e795d;
   font-size: 12px;
   margin-top: 8px;
 }
@@ -274,7 +274,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   padding: 12px 11px;
   font-size: 13px;
   line-height: 1.5;
-  color: #6c7c5b;
+  color: #6a7a59;
   cursor: pointer;
   min-height: 49px;
 }
@@ -305,7 +305,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   padding: 15px 17px;
   background: #f3f6ec;
   border-radius: 7px;
-  color: #7b8d65;
+  color: #647352;
   font-size: 13px;
   line-height: 1.7;
   margin-top: 20px;
@@ -316,7 +316,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .profile-muted {
   font-size: 14px;
-  color: #8b977a;
+  color: #6e795f;
 }
 .profile-add-row {
   display: flex;
@@ -370,7 +370,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   gap: 9px;
   align-items: center;
   font-size: 14px;
-  color: #83916e;
+  color: #6d795c;
 }
 .profile-week label {
   display: flex;
@@ -467,7 +467,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 .profile-documents small {
   display: block;
   font-size: 12px;
-  color: #92a080;
+  color: #6b785a;
   margin-top: 5px;
 }
 .profile-documents button {
@@ -497,7 +497,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .profile-summary p {
   font-size: 14px;
-  color: #8d997c;
+  color: #6e795e;
 }
 .unverified-label {
   display: inline-block;
@@ -506,7 +506,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   border-radius: 25px;
   padding: 5px 9px;
   margin-top: 10px;
-  color: #889676;
+  color: #6c795c;
 }
 .summary-bio {
   font-size: 15px;
@@ -528,7 +528,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   line-height: 1.7;
 }
 .profile-review-list dt {
-  color: #92a080;
+  color: #6b785a;
 }
 .profile-review-list dd {
   margin: 0;
@@ -571,7 +571,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .review-checks small {
   font-size: 12px;
-  color: #91a07f;
+  color: #6b795a;
 }
 .review-checks button > span {
   color: #baa46e;
@@ -585,7 +585,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   gap: 12px;
   font-size: 14px;
   line-height: 1.8;
-  color: #6c8058;
+  color: #687b55;
   margin-top: 28px;
   padding-top: 23px;
   border-top: 1px solid #e6ecdc;
@@ -639,15 +639,15 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   justify-content: space-between;
   gap: 10px;
   font-size: 11px;
-  color: #91a07c;
+  color: #6a7857;
 }
 .progress-label strong {
   font-weight: 500;
-  color: #6b844f;
+  color: #637a49;
 }
 .profile-sidebar p {
   font-size: 13px;
-  color: #8b9a78;
+  color: #626e52;
   line-height: 1.8;
   margin-top: 15px;
 }
@@ -662,7 +662,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  color: #889777;
+  color: #6a775b;
   text-align: left;
 }
 .sidebar-checklist button > span {
@@ -689,7 +689,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .sidebar-tip > span {
   font-size: 9px;
-  color: #8fa578;
+  color: #5e704b;
   letter-spacing: 1.4px;
   display: block;
   margin-top: 20px;
@@ -697,7 +697,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 .profile-sidebar ul {
   padding-left: 18px;
   font-size: 13px;
-  color: #8b9c75;
+  color: #697856;
   line-height: 1.9;
   margin: 15px 0;
 }
@@ -706,7 +706,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .save-draft-link {
   font-size: 13px;
-  color: #6b884f;
+  color: #617b48;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -727,7 +727,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
 }
 .profile-actions > span {
   font-size: 12px;
-  color: #8d9a7c;
+  color: #677258;
 }
 .profile-actions .button {
   padding: 15px 21px;
@@ -776,7 +776,7 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   padding: 12px 17px;
   border: 1px solid #cddcba;
   background: #eaf2de;
-  color: #6b8551;
+  color: #5c7245;
   border-radius: 6px;
   font-size: 13px;
 }

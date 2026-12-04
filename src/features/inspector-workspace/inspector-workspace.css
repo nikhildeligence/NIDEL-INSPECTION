@@ -1,6 +1,6 @@
 .iw-app {
   --iw-ink: #193c33;
-  --iw-muted: #65756d;
+  --iw-muted: #607068;
   --iw-line: #e1e7df;
   display: flex;
   min-height: 100vh;
@@ -418,7 +418,7 @@
 }
 .iw-panel .iw-muted {
   font-size: 13px;
-  color: #748073;
+  color: #6d786c;
   margin-top: 15px;
   margin-bottom: 0;
 }
@@ -752,7 +752,7 @@
   background: #f1f3ec;
   padding: 5px 9px;
   border-radius: 5px;
-  color: #748268;
+  color: #65715a;
 }
 .iw-password {
   display: grid;
@@ -771,7 +771,7 @@
   justify-content: space-between;
   gap: 20px;
   font-size: 11px;
-  color: #87917f;
+  color: #6f7867;
   margin: 40px 0 10px;
 }
 .iw-app {

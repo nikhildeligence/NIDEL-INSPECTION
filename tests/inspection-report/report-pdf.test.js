@@ -37,3 +37,43 @@ test("the PDF renders every section and fits the delivery limit", () => {
   assert.equal(head, "%PDF-");
   assert.ok(bytes.byteLength < 10 * 1024 * 1024);
 });
+
+test("the report number is printed on the cover and on every page footer", () => {
+  const request = {
+    id: "r",
+    report_number: "NDI-2026-00042",
+    client_name: "Jamie Chen",
+    inspector_name: "Alex Morgan",
+    timezone: "America/Toronto",
+    started_at: "2026-05-01T12:07:00Z",
+    details: {
+      address: "2150 West End Avenue",
+      city: "Toronto",
+      province: "Ontario",
+      postal: "M5V 2T6",
+      propertyType: "Detached home",
+      services: ["Pre-purchase home inspection"],
+    },
+  };
+  const draft = createDraft(planScope(request));
+  const text = new TextDecoder("latin1").decode(
+    new Uint8Array(renderReport({ request, draft })),
+  );
+  // The PDF writer stores text as hex codes.
+  const hex = (value) =>
+    [...value]
+      .map((c) => c.charCodeAt(0).toString(16).padStart(2, "0"))
+      .join("");
+  const pages = (text.match(/\/Type \/Page\b/g) || []).length;
+  const shown = text.split(hex("NDI-2026-00042")).length - 1;
+  assert.ok(pages > 1);
+  // Once on the cover plus once in each footer after the cover.
+  assert.equal(shown, pages);
+  const without = new TextDecoder("latin1").decode(
+    new Uint8Array(
+      renderReport({ request: { ...request, report_number: null }, draft }),
+    ),
+  );
+  assert.ok(!without.includes(hex("Report no.")));
+  assert.ok(text.includes(hex("Report no.")));
+});

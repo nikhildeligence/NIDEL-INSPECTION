@@ -2,7 +2,8 @@
 REPORTS (final step, on the Overview page): what the inspector can do with the
 two reports once the details are reviewed.
 - Basic report: see it, send it to the client, upload a custom one, replace it.
-- Professional report: generate, send to the client, upload or replace. Shown, but not available yet.
+- Professional report: written with AI from the same details (reviewed before sending),
+  sent to the client, uploaded, or replaced.
 */
 import React from "react";
 import {
@@ -23,7 +24,13 @@ export default function ReportTypes({
   onSend,
   onUpload,
   onReplace,
+  pro = {},
 }) {
+  const proState = pro.sent
+    ? ["Sent to client", " is-sent"]
+    : pro.draft
+      ? ["Draft ready", " is-draft"]
+      : ["Not written yet", ""];
   return (
     <section className="rb-final" aria-labelledby="rb-final-title">
       <div className="rb-final-head">
@@ -88,7 +95,9 @@ export default function ReportTypes({
             <div>
               <h3 id="rb-pro-title">
                 Professional report
-                <span className="rb-soon">Coming soon</span>
+                <span className={"rb-report-state" + proState[1]}>
+                  {proState[0]}
+                </span>
               </h3>
               <p id="rb-pro-note">
                 A complete, client-ready report written with AI, or one you
@@ -97,17 +106,49 @@ export default function ReportTypes({
             </div>
           </div>
           <div className="rb-report-actions">
-            <button type="button" disabled aria-describedby="rb-pro-note">
-              <WandSparkles size={16} /> Generate professional report
+            <button
+              type="button"
+              className={
+                !pro.draft && !pro.sent && !missing ? "rb-primary" : ""
+              }
+              disabled={!pro.writing && !pro.draft && missing > 0}
+              onClick={pro.onGenerate}
+            >
+              <WandSparkles size={16} />{" "}
+              {pro.writing
+                ? "Writing professional report…"
+                : "Generate professional report"}
+              {!pro.writing &&
+                (pro.draft ? (
+                  <small>Review draft</small>
+                ) : missing > 0 ? (
+                  <small>Finish all sections first</small>
+                ) : null)}
             </button>
-            <button type="button" disabled aria-describedby="rb-pro-note">
+            <button
+              type="button"
+              className={pro.draft && !pro.sent ? "rb-primary" : ""}
+              disabled={!pro.draft || pro.sent}
+              onClick={pro.onSend}
+            >
               <Send size={16} /> Send professional report to client
+              {pro.sent ? (
+                <small>Already sent</small>
+              ) : (
+                !pro.draft && <small>Generate it first</small>
+              )}
             </button>
-            <button type="button" disabled aria-describedby="rb-pro-note">
+            <button type="button" onClick={pro.onUpload}>
               <FileUp size={16} /> Upload professional report
             </button>
-            <button type="button" disabled aria-describedby="rb-pro-note">
+            <button
+              type="button"
+              className={pro.sent && pro.draft ? "rb-primary" : ""}
+              disabled={!pro.sent}
+              onClick={pro.onReplace}
+            >
               <RefreshCw size={16} /> Replace professional report
+              {!pro.sent && <small>After it is sent</small>}
             </button>
           </div>
         </article>

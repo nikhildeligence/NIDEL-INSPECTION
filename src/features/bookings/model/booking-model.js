@@ -275,17 +275,79 @@ export function allowedActions(r, userId) {
   if (["requested", "proposed", "confirmed"].includes(r.status))
     actions.push("cancel");
   if (r.status === "in_progress" && inspector) actions.push("deliver");
-  if (r.status === "completed" && inspector && r.report_path)
+  if (
+    r.status === "completed" &&
+    inspector &&
+    (r.report_path || r.professional_report_path)
+  )
     actions.push("replace_report", "delete_report");
   return actions;
 }
 
-// Client progress: Requested → Confirmed → Inspection → Report ready.
-// Returns the four steps (label, note, done) and the index of the current one.
+// After a report is delivered, the client reviews it (supabase/05-client-review.sql):
+// "review" = waiting for the client, "question" = the client asked something and is
+// waiting for an answer, "all_done" = the client confirmed everything is OK.
+// null before a report is delivered.
+export function reviewStage(r) {
+  if (r.status !== "completed") return null;
+  if (r.client_done_at) return "all_done";
+  if (r.question_open_at) return "question";
+  return "review";
+}
+
+// The status badge as the person looking at the request should read it.
+export function badgeFor(r, userId) {
+  const inspector = r.inspector_id === userId;
+  const stage = reviewStage(r);
+  if (stage === "all_done") return { key: "all_done", label: "All done" };
+  if (stage === "question")
+    return {
+      key: "question",
+      label: inspector ? "Question to answer" : "Question sent",
+    };
+  if (stage === "review")
+    return {
+      key: "completed",
+      label: inspector ? "Waiting for client" : STATUS.completed,
+    };
+  return { key: r.status, label: STATUS[r.status] || r.status };
+}
+
+// Filters above the list of inspections. Inspectors also see where each
+// delivered report stands with the client.
+export const INBOX_FILTERS = {
+  client: [
+    ["all", "All"],
+    ["active", "Active"],
+    ["reports", "Reports"],
+  ],
+  inspector: [
+    ["all", "All"],
+    ["active", "Active"],
+    ["questions", "Questions to answer"],
+    ["waiting", "Waiting for client"],
+    ["all_done", "All done"],
+  ],
+};
+export function inFilter(r, filter) {
+  const stage = reviewStage(r);
+  if (filter === "active")
+    return !["cancelled", "declined", "completed"].includes(r.status);
+  if (filter === "reports") return r.status === "completed";
+  if (filter === "questions") return stage === "question";
+  if (filter === "waiting") return stage === "review";
+  if (filter === "all_done") return stage === "all_done";
+  return true;
+}
+
+// Client progress: Requested → Confirmed → Inspection → Report ready → Payment → All done.
+// Payment is shown as "coming soon" and does not hold back All done yet.
+// Returns the steps (label, note, done, soon) and the index of the current one.
 export function progressSteps(r) {
   const confirmed =
     ["confirmed", "in_progress", "completed"].includes(r.status) ||
     r.prior_status === "confirmed";
+  const stage = reviewStage(r);
   const steps = [
     { label: "Requested", note: "Sent to " + r.inspector_name, done: true },
     {
@@ -310,7 +372,25 @@ export function progressSteps(r) {
           : "After the visit",
       done: r.status === "completed",
     },
+    {
+      label: "Payment",
+      note: "Online payment coming soon",
+      done: false,
+      soon: true,
+    },
+    {
+      label: "All done",
+      note:
+        stage === "all_done"
+          ? "You confirmed everything is OK"
+          : stage === "question"
+            ? "After your question is answered"
+            : stage === "review"
+              ? "Tell your inspector if everything is OK"
+              : "After you review the report",
+      done: stage === "all_done",
+    },
   ];
-  const current = steps.findIndex((s) => !s.done);
+  const current = steps.findIndex((s) => !s.done && !s.soon);
   return { steps, current };
 }

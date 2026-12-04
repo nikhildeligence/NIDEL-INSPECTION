@@ -192,6 +192,13 @@ test("elapsed time and report file name", () => {
     reportFileName({ details: { address: "2150 West End Ave." } }),
     "NiDel-basic-inspection-report-2150-west-end-ave.pdf",
   );
+  assert.equal(
+    reportFileName({
+      report_number: "NDI-2026-00042",
+      details: { address: "2150 West End Ave." },
+    }),
+    "NiDel-basic-inspection-report-NDI-2026-00042-2150-west-end-ave.pdf",
+  );
 });
 
 test("media files must match their type and size limit", async () => {

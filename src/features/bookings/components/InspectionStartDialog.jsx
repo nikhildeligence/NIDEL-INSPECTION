@@ -8,6 +8,7 @@ import {
 } from "../model/start-inspection-model.js";
 export default function InspectionStartDialog({
   mode,
+  kind = "basic",
   request,
   onClose,
   onStart,
@@ -60,7 +61,9 @@ export default function InspectionStartDialog({
           {mode === "start"
             ? "Start inspection"
             : mode === "replace"
-              ? "Replace basic report"
+              ? kind === "professional"
+                ? "Replace professional report"
+                : "Replace basic report"
               : "Add inspection report"}
         </h2>
         <button aria-label="Close dialog" disabled={busy} onClick={onClose}>
@@ -175,14 +178,24 @@ export default function InspectionStartDialog({
                 aria-describedby="generate-report-status"
               >
                 <FileText size={30} />
-                <strong>Generate report</strong>
+                <strong>
+                  {kind === "professional"
+                    ? "Generate professional report"
+                    : "Generate report"}
+                </strong>
                 <small id="generate-report-status">
-                  Checklist with photos and comments
+                  {kind === "professional"
+                    ? "Written with AI on the report page"
+                    : "Checklist with photos and comments"}
                 </small>
               </button>
               <button onClick={onUpload}>
                 <FileUp size={30} />
-                <strong>Upload custom basic report</strong>
+                <strong>
+                  {kind === "professional"
+                    ? "Upload professional report"
+                    : "Upload custom basic report"}
+                </strong>
                 <small>Upload your completed PDF · Up to 10 MB</small>
               </button>
             </div>

@@ -6,11 +6,17 @@ import { quietly } from "../../../lib/logger.js";
 const FILE_LINK_SECONDS = 60;
 // All writes go through permission-checked database functions. No local storage fallback.
 export function bookingError(e) {
-  return /schema cache|does not exist|Could not find|Bucket not found/i.test(
-    e?.message || "",
+  const message = e?.message || "";
+  if (
+    /schema cache|does not exist|Could not find|Bucket not found/i.test(message)
   )
-    ? "Booking storage is not set up yet. Run supabase/01-bookings.sql in your project. No changes were saved."
-    : e?.message || "Could not reach the server. Please try again.";
+    return /professional/i.test(message)
+      ? "Professional reports are not set up yet. Run supabase/04-professional-reports.sql in your project. No changes were saved."
+      : "Booking storage is not set up yet. Run supabase/01-bookings.sql in your project. No changes were saved.";
+  // "Everything is OK" and questions about the report need supabase/05-client-review.sql.
+  if (/Unsupported action/i.test(message))
+    return "The client review step is not set up yet. Run supabase/05-client-review.sql in your project. No changes were saved.";
+  return message || "Could not reach the server. Please try again.";
 }
 export function createBookingService(client) {
   if (!client)
@@ -204,6 +210,47 @@ export function createBookingService(client) {
           .from("inspection-reports")
           .remove([r.report_path])
           .catch(quietly("removing the deleted report file"));
+      return next;
+    },
+    // Professional report: same private storage, delivered next to the basic report.
+    async uploadProfessionalReport(r, file, onPhase = () => {}) {
+      await validateReportFile(file);
+      onPhase("Uploading report…");
+      const path = `${r.id}/${uuid()}.pdf`;
+      await result(
+        client.storage.from("inspection-reports").upload(path, file, {
+          contentType: "application/pdf",
+          upsert: false,
+        }),
+      );
+      onPhase("Submitting report…");
+      const next = await result(
+        client.rpc("deliver_professional_report", {
+          request_id: r.id,
+          expected_version: r.version,
+          object_path: path,
+        }),
+      );
+      if (r.professional_report_path && r.professional_report_path !== path)
+        await client.storage
+          .from("inspection-reports")
+          .remove([r.professional_report_path])
+          .catch(quietly("removing the replaced professional report file"));
+      return next;
+    },
+    async removeProfessionalReport(r, reason = "") {
+      const next = await result(
+        client.rpc("remove_professional_report", {
+          request_id: r.id,
+          expected_version: r.version,
+          note_text: reason.trim(),
+        }),
+      );
+      if (r.professional_report_path)
+        await client.storage
+          .from("inspection-reports")
+          .remove([r.professional_report_path])
+          .catch(quietly("removing the deleted professional report file"));
       return next;
     },
     async reportLink(path) {

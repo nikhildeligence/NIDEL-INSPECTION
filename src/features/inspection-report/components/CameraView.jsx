@@ -160,7 +160,7 @@ export default function CameraView({
           type="button"
           className="cap-count"
           onClick={onReview}
-          disabled={!photos.length}
+          disabled={!photos.length || !onReview}
           aria-label={`${photos.length} photo${photos.length === 1 ? "" : "s"} taken. Review them`}
         >
           {last ? (

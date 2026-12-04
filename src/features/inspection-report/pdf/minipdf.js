@@ -110,12 +110,15 @@ export class MiniPdf {
     this.textColor = "0 0 0";
     this.lineWidth = 1;
     this.images = new Map();
+    this.links = [[]];
+    this.info = null;
   }
   add(op) {
     this.pages[this.page].push(op);
   }
   addPage() {
     this.pages.push([]);
+    this.links.push([]);
     this.page = this.pages.length - 1;
   }
   getNumberOfPages() {
@@ -181,11 +184,15 @@ export class MiniPdf {
     const lines = Array.isArray(text) ? text : String(text).split("\n");
     const font = FONT_KEYS[this.style];
     const lineHeight = this.size * 1.15;
+    // Optional letter spacing (points between characters), as in jsPDF. It is reset
+    // straight after, because PDF keeps it for all later text otherwise.
+    const spacing = options.charSpace || 0;
     // Match jsPDF's "top" baseline so layouts line up the same way.
     let base = options.baseline === "top" ? y + this.size * 0.85 : y;
     for (const line of lines) {
       const codes = encodeText(line);
-      const width = this.getTextWidth(line);
+      const width =
+        this.getTextWidth(line) + spacing * Math.max(0, codes.length - 1);
       const left =
         options.align === "right"
           ? x - width
@@ -194,7 +201,7 @@ export class MiniPdf {
             : x;
       const hex = codes.map((c) => c.toString(16).padStart(2, "0")).join("");
       this.add(
-        `BT /${font} ${num(this.size)} Tf ${this.textColor} rg 1 0 0 1 ${num(left)} ${num(this.height - base)} Tm <${hex}> Tj ET`,
+        `BT /${font} ${num(this.size)} Tf ${spacing ? num(spacing) + " Tc " : ""}${this.textColor} rg 1 0 0 1 ${num(left)} ${num(this.height - base)} Tm <${hex}> Tj ${spacing ? "0 Tc " : ""}ET`,
       );
       base += lineHeight;
     }
@@ -234,6 +241,47 @@ export class MiniPdf {
     this.paint(
       `${num(x1)} ${num(this.height - y1)} m ${num(x2)} ${num(this.height - y2)} l`,
     );
+  }
+  // Limit what is drawn next to a (rounded) box, until unclip(). Used to crop photos.
+  clip(x, y, w, h, r = 0) {
+    const X = (v) => num(v),
+      Y = (v) => num(this.height - v);
+    if (!r) {
+      this.add(`q ${X(x)} ${Y(y + h)} ${num(w)} ${num(h)} re W n`);
+      return;
+    }
+    const k = 0.5523 * r;
+    this.add(
+      [
+        "q",
+        `${X(x + r)} ${Y(y)} m`,
+        `${X(x + w - r)} ${Y(y)} l`,
+        `${X(x + w - r + k)} ${Y(y)} ${X(x + w)} ${Y(y + r - k)} ${X(x + w)} ${Y(y + r)} c`,
+        `${X(x + w)} ${Y(y + h - r)} l`,
+        `${X(x + w)} ${Y(y + h - r + k)} ${X(x + w - r + k)} ${Y(y + h)} ${X(x + w - r)} ${Y(y + h)} c`,
+        `${X(x + r)} ${Y(y + h)} l`,
+        `${X(x + r - k)} ${Y(y + h)} ${X(x)} ${Y(y + h - r + k)} ${X(x)} ${Y(y + h - r)} c`,
+        `${X(x)} ${Y(y + r)} l`,
+        `${X(x)} ${Y(y + r - k)} ${X(x + r - k)} ${Y(y)} ${X(x + r)} ${Y(y)} c h W n`,
+      ].join(" "),
+    );
+  }
+  unclip() {
+    this.add("Q");
+  }
+  // A clickable area that jumps to another page of this PDF (like jsPDF's link).
+  link(x, y, w, h, { pageNumber, top = 0 }) {
+    if (pageNumber >= 1)
+      this.links[this.page].push({ x, y, w, h, pageNumber, top });
+  }
+  // Title and author shown by PDF viewers (like jsPDF's setProperties).
+  setProperties({ title, subject, author, creator } = {}) {
+    this.info = {
+      Title: title,
+      Subject: subject,
+      Author: author,
+      Creator: creator,
+    };
   }
   // Place a JPEG (data URL or bytes). The same alias reuses the stored image.
   addImage(data, _format, x, y, w, h, alias) {
@@ -310,15 +358,51 @@ export class MiniPdf {
         : "") +
       " >>";
     const pageIds = [];
-    for (const ops of this.pages) {
+    // Page objects are numbered in pairs (contents, page), so links can point ahead.
+    const firstPage = next;
+    const pageId = (n) => firstPage + 2 * (n - 1) + 1;
+    let annotId = next + 2 * this.pages.length;
+    const annots = [];
+    this.pages.forEach((ops, i) => {
       const content = ascii(ops.join("\n"));
       const contentId = next++;
       object(contentId, `<< /Length ${content.length} >>`, content);
-      const pageId = next++;
-      pageIds.push(pageId);
+      const id = next++;
+      pageIds.push(id);
+      const links = (this.links[i] || []).filter(
+        (l) => l.pageNumber <= this.pages.length,
+      );
+      const ids = links.map((l) => {
+        annots.push([annotId, l]);
+        return annotId++;
+      });
       object(
-        pageId,
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.width} ${this.height}] /Resources ${resources} /Contents ${contentId} 0 R >>`,
+        id,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.width} ${this.height}] /Resources ${resources} /Contents ${contentId} 0 R${ids.length ? ` /Annots [${ids.map((a) => a + " 0 R").join(" ")}]` : ""} >>`,
+      );
+    });
+    for (const [id, l] of annots)
+      object(
+        id,
+        `<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [${num(l.x)} ${num(this.height - l.y - l.h)} ${num(l.x + l.w)} ${num(this.height - l.y)}] /Dest [${pageId(l.pageNumber)} 0 R /XYZ 0 ${num(this.height - l.top)} 0] >>`,
+      );
+    next = annotId;
+    let infoId = 0;
+    const info = Object.entries(this.info || {}).filter(([, v]) => v);
+    if (info.length) {
+      infoId = next++;
+      // UTF-16 text strings, so any title shows correctly.
+      const literal = (v) =>
+        "<FEFF" +
+        Array.from(String(v), (ch) =>
+          Array.from({ length: ch.length }, (_, i) =>
+            ch.charCodeAt(i).toString(16).padStart(4, "0"),
+          ).join(""),
+        ).join("") +
+        ">";
+      object(
+        infoId,
+        `<< ${info.map(([k, v]) => `/${k} ${literal(v)}`).join(" ")} >>`,
       );
     }
     object(1, "<< /Type /Catalog /Pages 2 0 R >>");
@@ -332,7 +416,7 @@ export class MiniPdf {
       table += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
     push(table);
     push(
-      `trailer\n<< /Size ${next} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`,
+      `trailer\n<< /Size ${next} /Root 1 0 R${infoId ? ` /Info ${infoId} 0 R` : ""} >>\nstartxref\n${xref}\n%%EOF\n`,
     );
     const out = new Uint8Array(size);
     let at = 0;

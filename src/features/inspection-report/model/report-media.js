@@ -13,6 +13,10 @@ export const MEDIA_ACCEPT = Object.keys(MEDIA_TYPES).join(",");
 export const MEDIA_HINT =
   "JPG, PNG or WebP up to 10 MB · MP4 video up to 20 MB";
 export const MAX_MEDIA_PER_SECTION = 30;
+// The house photo (cover of the professional report) is stored like any photo,
+// under this name instead of a section's.
+export const HOUSE_PHOTO = "report.house-photo";
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
 export async function validateMediaFile(file) {
   const rule = MEDIA_TYPES[file?.type];

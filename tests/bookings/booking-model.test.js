@@ -123,6 +123,23 @@ test("only other participant can approve; inspector delivers in-progress reports
   assert.deepEqual(allowedActions({ ...r, status: "in_progress" }, "i"), [
     "deliver",
   ]);
+  // A professional report alone also completes the inspection.
+  assert.deepEqual(
+    allowedActions(
+      {
+        ...r,
+        status: "completed",
+        report_path: null,
+        professional_report_path: "x/pro.pdf",
+      },
+      "i",
+    ),
+    ["replace_report", "delete_report"],
+  );
+  assert.deepEqual(
+    allowedActions({ ...r, status: "completed", report_path: null }, "i"),
+    [],
+  );
 });
 test("service forwards concurrency version and fails clearly without connection", async () => {
   let args;

@@ -205,6 +205,7 @@ export function renderReport({
   });
   y += 18;
   const facts = [
+    ...(request.report_number ? [["Report no.", request.report_number]] : []),
     ["Client", request.client_name],
     [
       "Inspector",
@@ -462,10 +463,20 @@ export function renderReport({
     doc.text(safe(d.address || "Inspection report"), M, H - 36, {
       baseline: "top",
     });
-    doc.text(`Page ${p} of ${pages}`, W - M, H - 36, {
-      baseline: "top",
-      align: "right",
-    });
+    const pageLabel = `Page ${p} of ${pages}`;
+    doc.text(
+      safe(
+        request.report_number
+          ? `${request.report_number} · ${pageLabel}`
+          : pageLabel,
+      ),
+      W - M,
+      H - 36,
+      {
+        baseline: "top",
+        align: "right",
+      },
+    );
     doc.text("Prepared with NiDel Inspect", W / 2, H - 36, {
       baseline: "top",
       align: "center",
@@ -504,3 +515,6 @@ export async function buildReportPdf({
     }
   }
 }
+
+// Shared with the professional report PDF (professional-pdf.js).
+export { MAX_BYTES, LEVELS, safe, photosOf, loadAll, prepare };

@@ -20,6 +20,7 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  FlaskConical,
   GripVertical,
   Monitor,
   Plus,
@@ -33,12 +34,17 @@ import ReportOverview from "../components/ReportOverview.jsx";
 import ReportIcon from "../components/ReportIcon.jsx";
 import ReportPlanDialog from "../components/ReportPlanDialog.jsx";
 import ReportTypes from "../components/ReportTypes.jsx";
+import HousePhoto from "../components/HousePhoto.jsx";
 import { MediaGallery } from "../components/MediaPanel.jsx";
 import {
   AddCategoryDialog,
   AddSectionDialog,
   SubmitDialog,
 } from "../components/ReportDialogs.jsx";
+import {
+  ProfessionalReportDialog,
+  ProfessionalSendDialog,
+} from "../components/ProfessionalReport.jsx";
 import CustomReportDialog from "../../bookings/components/CustomReportDialog.jsx";
 import {
   STATUS,
@@ -67,8 +73,21 @@ import {
   summary,
   valueOf,
 } from "../model/report-model.js";
-import { reportError, toMedia } from "../services/report-service.js";
-import { MAX_MEDIA_PER_SECTION } from "../model/report-media.js";
+import {
+  changesSince,
+  professionalRequest,
+  refreshSummary,
+} from "../model/professional-report.js";
+import {
+  professionalError,
+  reportError,
+  toMedia,
+} from "../services/report-service.js";
+import {
+  HOUSE_PHOTO,
+  MAX_MEDIA_PER_SECTION,
+  isVideo,
+} from "../model/report-media.js";
 import { isComputer } from "../model/device.js";
 import { uuid } from "../../../lib/uuid.js";
 import { downloadFile, openPendingTab } from "../../../lib/new-tab.js";
@@ -79,6 +98,10 @@ const PLAN_DELAY = 1200;
 const LINK_REFRESH = 50 * 60 * 1000;
 // How long a PDF opened with "See basic report" stays available in its tab.
 const PDF_LINK_LIFETIME = 5 * 60 * 1000;
+// "Replace with test data" exists only with npm run dev (not in the live site's build).
+const loadTestData = import.meta.env.DEV
+  ? () => import("../dev/test-data.js")
+  : null;
 
 function useWideScreen() {
   const query = "(min-width: 1024px)";
@@ -167,6 +190,7 @@ export default function ReportBuilder({
     [savedAt, setSavedAt] = useState(0),
     [saveError, setSaveError] = useState(""),
     [links, setLinks] = useState({}),
+    [testFill, setTestFill] = useState(""),
     [linkRound, setLinkRound] = useState(0),
     [uploads, setUploads] = useState({}),
     [fresh, setFresh] = useState(() => new Set()),
@@ -176,7 +200,15 @@ export default function ReportBuilder({
     [phase, setPhase] = useState(""),
     [submitError, setSubmitError] = useState(""),
     [exporting, setExporting] = useState(""),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    // Professional report: the reviewed AI draft, and the AI writing in the background.
+    [pro, setPro] = useState(null),
+    [proWriting, setProWriting] = useState(0),
+    [proError, setProError] = useState(""),
+    [proSaving, setProSaving] = useState(false),
+    [proPreviewing, setProPreviewing] = useState(""),
+    [proSendStage, setProSendStage] = useState("confirm"),
+    [proSendError, setProSendError] = useState("");
   const planRef = useRef(null),
     planVersion = useRef(0),
     planDirty = useRef(false),
@@ -186,7 +218,8 @@ export default function ReportBuilder({
     inFlight = useRef(null),
     conflict = useRef(false),
     uploadsRef = useRef({}),
-    flushRef = useRef(null);
+    flushRef = useRef(null),
+    proWritingRef = useRef(false);
 
   const applyLoad = useCallback((data, { keepPlan = false } = {}) => {
     const values = Object.fromEntries(
@@ -244,6 +277,13 @@ export default function ReportBuilder({
         setRequest(r);
         setLibrary(lib || {});
         applyLoad(data);
+        // The professional draft is optional (needs supabase/04-professional-reports.sql).
+        reportApi
+          .loadProfessional?.(requestId)
+          .then((row) => {
+            if (live && row?.data) setPro(row.data);
+          })
+          .catch(quietly("loading the professional report draft"));
         if (data.draft?.data?.categories) {
           setView(data.draft.data.categories[0]?.id || "overview");
           setSavedAt(Date.parse(data.draft.updated_at) || 0);
@@ -556,6 +596,109 @@ export default function ReportBuilder({
     setMedia((list) => list.filter((m) => m.id !== mediaId));
     reportApi.removeMedia(mediaId).catch((e) => setNotice(reportError(e)));
   }
+  // The house photo (professional report cover): upload the new one, then
+  // remove the one it replaces. A failed upload keeps the old photo.
+  async function uploadHousePhoto(file, retry) {
+    if (!String(file?.type || "").startsWith("image/"))
+      return setNotice("Choose a photo: JPG, PNG or WebP.");
+    const old = media.filter((m) => m.sectionId === HOUSE_PHOTO);
+    const job = retry || {
+      tempId: uuid(),
+      file,
+      name: file.name,
+      status: "uploading",
+      error: "",
+      video: false,
+      preview: URL.createObjectURL(file),
+    };
+    setUploadList(HOUSE_PHOTO, () => [job]);
+    await runUpload(HOUSE_PHOTO, job);
+    const failed = (uploadsRef.current[HOUSE_PHOTO] || []).some(
+      (u) => u.tempId === job.tempId,
+    );
+    if (!failed) old.forEach((m) => deleteMedia(m.id));
+  }
+  // Development only: replace the whole report with realistic test data and 5 to 6
+  // photos per section, to try the AI descriptions and the PDFs (see dev/test-data.js).
+  async function fillTestData() {
+    if (!loadTestData || !draft || testFill) return;
+    if (
+      !window.confirm(
+        "Replace everything in this report with test data?\n\nEvery section's rating, answers, comments, notes and photos (and the house photo) are deleted and replaced. Only for test inspections.",
+      )
+    )
+      return;
+    setTestFill("Removing old photos…");
+    let added = 0,
+      drawn = 0,
+      failed = 0;
+    try {
+      const { testReport, testPhotos } = await loadTestData();
+      const plan = testReport(draft);
+      // 1. Old photos out (section photos and the house photo).
+      const old = [...media];
+      setMedia([]);
+      setUploads({});
+      uploadsRef.current = {};
+      await Promise.all(
+        old.map((m) =>
+          reportApi
+            .removeMedia(m.id)
+            .catch(quietly("removing an old photo for test data")),
+        ),
+      );
+      // 2. Every section replaced.
+      setTestFill("Filling every section…");
+      for (const { sectionId, value } of plan.sections)
+        changeSection(sectionId, value);
+      await saveNow();
+      // 3. Photos, three uploads at a time.
+      const total =
+        plan.house.count + plan.photos.reduce((n, p) => n + p.count, 0);
+      const used = new Set();
+      const upload = async (sectionId, { file, caption, real }) => {
+        try {
+          const item = await reportApi.uploadMedia(requestId, sectionId, file);
+          const saved = await reportApi
+            .caption(item.id, caption)
+            .catch(() => item);
+          setLinks((l) => ({ ...l, [item.path]: URL.createObjectURL(file) }));
+          setMedia((list) =>
+            list.some((m) => m.id === item.id)
+              ? list.map((m) => (m.id === item.id ? saved : m))
+              : [...list, saved],
+          );
+          if (!real) drawn++;
+        } catch {
+          failed++;
+        }
+        added++;
+        setTestFill(`Adding photos ${added} of ${total}…`);
+      };
+      setTestFill(`Adding photos 0 of ${total}…`);
+      for (const spec of [
+        { ...plan.house, sectionId: HOUSE_PHOTO },
+        ...plan.photos,
+      ]) {
+        const photos = await testPhotos(spec, used);
+        for (let i = 0; i < photos.length; i += 3)
+          await Promise.all(
+            photos.slice(i, i + 3).map((p) => upload(spec.sectionId, p)),
+          );
+      }
+      await saveNow();
+      setNotice(
+        `Test data: ${plan.sections.length} sections replaced, ${added - failed} photos added` +
+          (drawn ? ` (${drawn} drawn, real photos weren't available)` : "") +
+          (failed ? `; ${failed} photos didn't upload` : "") +
+          ".",
+      );
+    } catch (e) {
+      setNotice("Couldn't add test data: " + reportError(e));
+    } finally {
+      setTestFill("");
+    }
+  }
   function captionMedia(mediaId, caption) {
     setMedia((list) =>
       list.map((m) => (m.id === mediaId ? { ...m, caption } : m)),
@@ -617,7 +760,12 @@ export default function ReportBuilder({
     [draft],
   );
   const stats = useMemo(() => (draft ? summary(draft) : null), [draft]);
-  const replacing = request?.status === "completed";
+  const housePhoto = media
+    .filter((m) => m.sectionId === HOUSE_PHOTO && !isVideo(m))
+    .at(-1);
+  const houseUpload = (uploads[HOUSE_PHOTO] || []).at(-1);
+  // The basic report is "sent" when the client has it (a professional report alone also completes the inspection).
+  const replacing = Boolean(request?.report_path);
 
   // Keep the open tab visible when the tab row scrolls sideways.
   const tabScroll = useRef(null);
@@ -654,6 +802,13 @@ export default function ReportBuilder({
     if (
       uploading &&
       !window.confirm("Photos are still uploading. Leave anyway?")
+    )
+      return;
+    if (
+      proWritingRef.current &&
+      !window.confirm(
+        "The professional report is still being written and will be lost. Leave anyway?",
+      )
     )
       return;
     await saveNow();
@@ -705,7 +860,7 @@ export default function ReportBuilder({
     setChecked(new Set(categories.map((c) => c.id)));
     setSubmitError("");
     setSubmitStage("confirm");
-    setDialog({ type: "submit", replacing: request.status === "completed" });
+    setDialog({ type: "submit", replacing: Boolean(request.report_path) });
   }
   async function submit() {
     setSubmitStage("working");
@@ -726,6 +881,116 @@ export default function ReportBuilder({
     } catch (e) {
       setSubmitStage("confirm");
       setSubmitError(bookingError(e));
+    } finally {
+      setPhase("");
+    }
+  }
+  // Professional report: the AI writes it from every section (a few minutes on the
+  // free plan), the inspector reviews and corrects it, then sends it as a PDF.
+  async function writeProfessional() {
+    if (proWritingRef.current) return;
+    proWritingRef.current = true;
+    setProError("");
+    setProWriting(Date.now());
+    setDialog({ type: "pro" });
+    try {
+      if ((await saveNow()) === false)
+        throw Error(
+          "Your latest changes could not be saved. Check your connection and try again.",
+        );
+      const written = await reportApi.professionalReport(
+        requestId,
+        professionalRequest(composeDraft(planRef.current, sections, media)),
+      );
+      const data = refreshSummary({ ...written, notes: written.notes || [] });
+      setPro(data);
+      try {
+        await reportApi.saveProfessional(requestId, data);
+        setNotice(
+          "The professional report is written. Review it before sending.",
+        );
+      } catch (e) {
+        setProError(
+          "The report was written but could not be saved. " +
+            professionalError(e),
+        );
+      }
+    } catch (e) {
+      setProError(
+        e.message || "The AI could not write the professional report.",
+      );
+    } finally {
+      proWritingRef.current = false;
+      setProWriting(0);
+    }
+  }
+  async function saveProfessional(data) {
+    setProSaving(true);
+    setProError("");
+    try {
+      await reportApi.saveProfessional(requestId, data);
+      setPro(data);
+      return true;
+    } catch (e) {
+      setProError(professionalError(e));
+      return false;
+    } finally {
+      setProSaving(false);
+    }
+  }
+  async function makeProfessionalPdf(data, onPhase) {
+    const { buildProfessionalPdf } = await import("../pdf/professional-pdf.js");
+    return buildProfessionalPdf({
+      request,
+      pro: data,
+      draft: composeDraft(planRef.current, sections, media),
+      loadMedia: (path) => reportApi.mediaBlob(path),
+      onPhase,
+    });
+  }
+  // "Preview PDF" in the review screen: opens in a new tab, nothing is sent.
+  async function previewProfessional(data) {
+    const tab = openPendingTab({
+      title: "Professional report",
+      message: "Preparing the professional report…",
+    });
+    setProPreviewing("Preparing PDF…");
+    try {
+      const file = await makeProfessionalPdf(data, setProPreviewing);
+      const url = URL.createObjectURL(file);
+      if (!tab.show(url)) downloadFile(url, file.name);
+      setTimeout(() => URL.revokeObjectURL(url), PDF_LINK_LIFETIME);
+    } catch (e) {
+      tab.close();
+      setProError(e.message || "Could not create the PDF.");
+    } finally {
+      setProPreviewing("");
+    }
+  }
+  function openProfessionalSend() {
+    setProSendStage("confirm");
+    setProSendError("");
+    setDialog({
+      type: "pro-send",
+      replacing: Boolean(request.professional_report_path),
+    });
+  }
+  async function sendProfessional() {
+    setProSendStage("working");
+    setProSendError("");
+    try {
+      const file = await makeProfessionalPdf(pro, setPhase);
+      setPhase("Sending the report…");
+      const next = await bookingApi.uploadProfessionalReport(
+        request,
+        file,
+        setPhase,
+      );
+      setRequest(next);
+      setProSendStage("done");
+    } catch (e) {
+      setProSendStage("confirm");
+      setProSendError(bookingError(e));
     } finally {
       setPhase("");
     }
@@ -819,6 +1084,18 @@ export default function ReportBuilder({
           </p>
         </div>
         <div className="rb-actions">
+          {import.meta.env.DEV && (
+            <button
+              type="button"
+              className="rb-dev-fill"
+              onClick={fillTestData}
+              disabled={Boolean(testFill) || !draft}
+              title="Only on your computer (npm run dev): replaces the whole report with test data and 5 to 6 photos per section, for trying the AI and the PDFs."
+            >
+              <FlaskConical size={15} aria-hidden="true" />{" "}
+              {testFill || "Replace with test data"}
+            </button>
+          )}
           <SaveStatus
             state={saveState}
             savedAt={savedAt}
@@ -841,6 +1118,19 @@ export default function ReportBuilder({
         </p>
       )}
       <section className="rb-property" aria-label="Inspection details">
+        <HousePhoto
+          photo={housePhoto}
+          url={housePhoto ? links[housePhoto.path] : ""}
+          upload={houseUpload}
+          onFile={(file) => uploadHousePhoto(file)}
+          onRetry={() => uploadHousePhoto(houseUpload.file, houseUpload)}
+          onDismiss={() => setUploadList(HOUSE_PHOTO, () => [])}
+          onRemove={() =>
+            media
+              .filter((m) => m.sectionId === HOUSE_PHOTO)
+              .forEach((m) => deleteMedia(m.id))
+          }
+        />
         <div>
           <h2>{d.address}</h2>
           <p>
@@ -851,6 +1141,11 @@ export default function ReportBuilder({
           <p>
             <strong>Client:</strong> {request.client_name}
           </p>
+          {request.report_number && (
+            <p>
+              <strong>Report no.:</strong> {request.report_number}
+            </p>
+          )}
           {selectedServices(d).length > 0 && (
             <ul className="rb-services" aria-label="Services">
               {selectedServices(d).map((service) => (
@@ -950,6 +1245,21 @@ export default function ReportBuilder({
             onSend={openSubmit}
             onUpload={() => setDialog({ type: "custom" })}
             onReplace={openSubmit}
+            pro={{
+              draft: Boolean(pro),
+              sent: Boolean(request.professional_report_path),
+              writing: Boolean(proWriting),
+              onGenerate: () =>
+                pro || proWriting
+                  ? setDialog({ type: "pro" })
+                  : writeProfessional(),
+              onSend: openProfessionalSend,
+              onUpload: () => setDialog({ type: "pro-upload" }),
+              onReplace: () =>
+                pro
+                  ? openProfessionalSend()
+                  : setDialog({ type: "pro-upload" }),
+            }}
           />
           <ReportOverview
             draft={draft}
@@ -1202,6 +1512,45 @@ export default function ReportBuilder({
             const first = progress.missing[0];
             if (first) go(first.category.id, first.section.id);
           }}
+          onClose={() => setDialog(null)}
+          onFinish={back}
+        />
+      )}
+      {dialog?.type === "pro" && (
+        <ProfessionalReportDialog
+          request={request}
+          pro={pro}
+          writingSince={proWriting}
+          error={proError}
+          changes={changesSince(pro, draft)}
+          previewing={proPreviewing}
+          saving={proSaving}
+          onWrite={writeProfessional}
+          onSave={saveProfessional}
+          onPreview={previewProfessional}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.type === "pro-send" && (
+        <ProfessionalSendDialog
+          request={request}
+          pro={pro}
+          replacing={dialog.replacing}
+          stage={proSendStage}
+          phase={phase}
+          error={proSendError}
+          onSubmit={sendProfessional}
+          onClose={() => setDialog(null)}
+          onFinish={back}
+        />
+      )}
+      {dialog?.type === "pro-upload" && (
+        <CustomReportDialog
+          kind="professional"
+          request={request}
+          replacing={Boolean(request.professional_report_path)}
+          api={bookingApi}
+          onDelivered={setRequest}
           onClose={() => setDialog(null)}
           onFinish={back}
         />

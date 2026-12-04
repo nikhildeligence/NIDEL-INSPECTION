@@ -20,12 +20,18 @@ test("Postgres permissions, publication, request lifecycle, conflicts and privat
  create table storage.objects(id bigint generated always as identity,bucket_id text,name text);
  alter table storage.objects enable row level security; grant select on storage.objects to anon; grant select,insert,delete on storage.objects to authenticated; grant usage on sequence storage.objects_id_seq to authenticated;
  create function storage.foldername(text) returns text[] language sql immutable as $$select string_to_array($1,'/')$$;`);
-    await db.exec(
-      await readFile(
-        new URL("../../supabase/01-bookings.sql", import.meta.url),
-        "utf8",
-      ),
-    );
+    for (const file of [
+      "01-bookings.sql",
+      "03-report-numbers.sql",
+      "04-professional-reports.sql",
+      "05-client-review.sql",
+    ])
+      await db.exec(
+        await readFile(
+          new URL("../../supabase/" + file, import.meta.url),
+          "utf8",
+        ),
+      );
     const client = "00000000-0000-4000-8000-000000000001",
       inspector = "00000000-0000-4000-8000-000000000002",
       stranger = "00000000-0000-4000-8000-000000000003";
@@ -182,6 +188,7 @@ test("Postgres permissions, publication, request lifecycle, conflicts and privat
     details.services = [details.service];
     let r = await create(id);
     assert.equal(r.status, "requested");
+    assert.equal(r.report_number, null);
     const attachment = "00000000-0000-4000-8000-000000000090",
       path = id + "/" + attachment + ".pdf";
     const question = "00000000-0000-4000-8000-000000000091";
@@ -335,6 +342,13 @@ test("Postgres permissions, publication, request lifecycle, conflicts and privat
     await as(client);
     r = await act(r, "approve");
     assert.equal(r.status, "confirmed");
+    // Report number: given once, when the inspection is first confirmed.
+    const year = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Toronto",
+      year: "numeric",
+    }).format(new Date());
+    const reportNo = r.report_number;
+    assert.equal(reportNo, "NDI-" + year + "-00001");
     const bookedDay = start.toISOString().slice(0, 10);
     const publicStatus = (
       await db.query(
@@ -389,8 +403,10 @@ test("Postgres permissions, publication, request lifecycle, conflicts and privat
     r = await act(r, "propose", { start: newStart, end: newEnd, price: 425 });
     assert.equal(new Date(r.starts_at).toISOString(), start.toISOString());
     await as(inspector);
+    assert.equal(r.report_number, reportNo);
     r = await act(r, "reject_proposal");
     assert.equal(r.status, "confirmed");
+    assert.equal(r.report_number, reportNo);
     await assert.rejects(() => act(r, "start"), /checklist/);
     const readiness = { access: true, ready: true, equipment: true };
     const beginInspection = (checks, version = r.version) =>
@@ -423,6 +439,7 @@ test("Postgres permissions, publication, request lifecycle, conflicts and privat
     const beforeStart = r.version;
     r = (await beginInspection(readiness)).rows[0];
     assert.equal(r.status, "in_progress");
+    assert.equal(r.report_number, reportNo);
     assert.ok(r.started_at);
     assert.deepEqual(r.start_checklist, {
       ...readiness,
@@ -516,6 +533,7 @@ test("Postgres permissions, publication, request lifecycle, conflicts and privat
     );
     r = (await deliver(id + "/report-2.pdf")).rows[0];
     assert.equal(r.status, "completed");
+    assert.equal(r.report_number, reportNo);
     assert.equal(r.report_path, id + "/report-2.pdf");
     await as(client);
     assert.deepEqual(await reports(), [id + "/report-2.pdf"]);
@@ -548,6 +566,7 @@ test("Postgres permissions, publication, request lifecycle, conflicts and privat
     await assert.rejects(() => removeReport(r.version - 1), /Refresh/);
     r = (await removeReport(r.version, "Wrong property photos")).rows[0];
     assert.equal(r.status, "in_progress");
+    assert.equal(r.report_number, reportNo);
     assert.equal(r.report_path, null);
     await assert.rejects(() => removeReport(), /no delivered report/);
     await as(client);
@@ -580,6 +599,23 @@ test("Postgres permissions, publication, request lifecycle, conflicts and privat
     );
     r = (await deliver(id + "/report-3.pdf")).rows[0];
     assert.equal(r.status, "completed");
+    assert.equal(r.report_number, reportNo);
+    await as(client);
+    // The client sees the same number; the other client's unconfirmed request has none.
+    assert.deepEqual(
+      (await db.query("select report_number from inspection_requests")).rows,
+      [{ report_number: reportNo }],
+    );
+    await db.exec("reset role");
+    assert.equal(
+      (
+        await db.query(
+          "select report_number from inspection_requests where id=$1",
+          [id2],
+        )
+      ).rows[0].report_number,
+      null,
+    );
     await as(client);
     assert.deepEqual(await reports(), [id + "/report-3.pdf"]);
     await as(stranger);
@@ -612,6 +648,379 @@ test("Postgres permissions, publication, request lifecycle, conflicts and privat
       null,
     );
     assert.equal((await directory()).length, 0);
+  } finally {
+    await db.close();
+  }
+});
+
+test("report numbers: yearly format, backfill of older inspections, never changed, private counter", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon; create role authenticated; create schema auth; create schema storage;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.user',true),'')::uuid$$;
+ grant usage on schema public,auth,storage to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;
+ create table public.profiles(id uuid primary key,full_name text,role text);
+ create table public.inspector_profiles(user_id uuid primary key,data jsonb,status text);
+ create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+ create table storage.objects(id bigint generated always as identity,bucket_id text,name text);
+ alter table storage.objects enable row level security;
+ create function storage.foldername(text) returns text[] language sql immutable as $$select string_to_array($1,'/')$$;`);
+    const sql = (file) =>
+      readFile(new URL("../../supabase/" + file, import.meta.url), "utf8");
+    await db.exec(await sql("01-bookings.sql"));
+    const client = "00000000-0000-4000-8000-000000000001",
+      inspector = "00000000-0000-4000-8000-000000000002";
+    await db.query(
+      "insert into profiles values($1,'Client','client'),($2,'Inspector','inspector')",
+      [client, inspector],
+    );
+    // Inspections that existed before report numbers were added.
+    const id = (n) =>
+      "00000000-0000-4000-8000-0000000001" + String(n).padStart(2, "0");
+    const add = (n, status, prior, createdAt) =>
+      db.query(
+        `insert into inspection_requests(id,client_id,inspector_id,client_name,inspector_name,details,starts_at,ends_at,timezone,status,prior_status,created_at)
+         values($1,$2,$3,'Client','Inspector','{}',now(),now()+interval '2 hours','America/Toronto',$4,$5,$6)`,
+        [id(n), client, inspector, status, prior, createdAt],
+      );
+    await add(1, "completed", null, "2026-03-01T15:00:00Z");
+    await add(2, "requested", null, "2026-03-02T15:00:00Z");
+    await add(3, "in_progress", null, "2026-03-03T15:00:00Z");
+    await add(4, "proposed", "confirmed", "2026-03-04T15:00:00Z");
+    await add(5, "cancelled", null, "2026-03-05T15:00:00Z");
+    // Confirmed late on 31 Dec 2025 in Toronto (already 1 Jan 2026 in UTC).
+    await add(6, "confirmed", null, "2025-12-20T15:00:00Z");
+    await db.query(
+      "insert into inspection_events(request_id,actor_id,action,note,created_at) values($1,$2,'approve','',$3)",
+      [id(6), client, "2026-01-01T03:00:00Z"],
+    );
+    await db.exec(await sql("03-report-numbers.sql"));
+    const numbers = async () =>
+      Object.fromEntries(
+        (
+          await db.query(
+            "select right(id::text,2)::int as n,report_number from inspection_requests order by id",
+          )
+        ).rows.map((x) => [x.n, x.report_number]),
+      );
+    const expected = {
+      1: "NDI-2026-00001",
+      2: null,
+      3: "NDI-2026-00002",
+      4: "NDI-2026-00003",
+      5: null,
+      6: "NDI-2025-00001",
+    };
+    assert.deepEqual(await numbers(), expected);
+    // Running the file again changes nothing.
+    await db.exec(await sql("03-report-numbers.sql"));
+    assert.deepEqual(await numbers(), expected);
+    // Confirming later gives the next number of the current year (Toronto time).
+    await db.query(
+      "update inspection_requests set status='confirmed' where id=$1",
+      [id(2)],
+    );
+    const year = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Toronto",
+      year: "numeric",
+    }).format(new Date());
+    const given = (await numbers())[2];
+    assert.match(given, new RegExp("^NDI-" + year + "-\\d{5}$"));
+    // Once given, a number cannot be changed or removed, whatever the status.
+    await db.query(
+      "update inspection_requests set report_number='NDI-1999-99999',status='requested' where id=$1",
+      [id(1)],
+    );
+    assert.equal((await numbers())[1], "NDI-2026-00001");
+    // A request that is not confirmed cannot be given a number by hand.
+    await db.query(
+      "update inspection_requests set report_number='NDI-2026-77777' where id=$1",
+      [id(5)],
+    );
+    assert.equal((await numbers())[5], null);
+    // Formatting: grows past five digits instead of cutting; unknown time zone uses UTC.
+    await db.query(
+      "insert into report_number_counters values(2031,99999) on conflict(year) do update set last_value=99999",
+    );
+    assert.equal(
+      (
+        await db.query(
+          "select next_report_number('America/Toronto','2031-06-01T12:00:00Z') as n",
+        )
+      ).rows[0].n,
+      "NDI-2031-100000",
+    );
+    assert.equal(
+      (
+        await db.query(
+          "select next_report_number('Not/AZone','2032-01-01T02:00:00Z') as n",
+        )
+      ).rows[0].n,
+      "NDI-2032-00001",
+    );
+    // Clients and inspectors can read their own number but not the counter.
+    await db.query("select set_config('app.user',$1,false)", [client]);
+    await db.exec("set role authenticated");
+    assert.equal(
+      (
+        await db.query(
+          "select report_number from inspection_requests where id=$1",
+          [id(1)],
+        )
+      ).rows[0].report_number,
+      "NDI-2026-00001",
+    );
+    await assert.rejects(
+      () => db.query("select * from report_number_counters"),
+      /permission denied/,
+    );
+    await assert.rejects(
+      () => db.query("select next_report_number('UTC')"),
+      /permission denied/,
+    );
+    await assert.rejects(
+      () =>
+        db.query(
+          "update inspection_requests set report_number='NDI-2026-00009'",
+        ),
+      /permission denied/,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("professional reports: private draft, delivery next to the basic report, replace and remove", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon; create role authenticated; create schema auth; create schema storage;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.user',true),'')::uuid$$;
+ grant usage on schema public,auth,storage to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;
+ create table public.profiles(id uuid primary key,full_name text,role text);
+ create table public.inspector_profiles(user_id uuid primary key,data jsonb,status text);
+ create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+ create table storage.objects(id bigint generated always as identity,bucket_id text,name text);
+ alter table storage.objects enable row level security; grant select,insert,delete on storage.objects to authenticated; grant usage on sequence storage.objects_id_seq to authenticated;
+ create function storage.foldername(text) returns text[] language sql immutable as $$select string_to_array($1,'/')$$;`);
+    for (const file of [
+      "01-bookings.sql",
+      "03-report-numbers.sql",
+      "04-professional-reports.sql",
+      "05-client-review.sql",
+    ])
+      await db.exec(
+        await readFile(
+          new URL("../../supabase/" + file, import.meta.url),
+          "utf8",
+        ),
+      );
+    const client = "00000000-0000-4000-8000-000000000001",
+      inspector = "00000000-0000-4000-8000-000000000002",
+      stranger = "00000000-0000-4000-8000-000000000003",
+      id = "00000000-0000-4000-8000-000000000201";
+    await db.query(
+      "insert into profiles values($1,'Client','client'),($2,'Inspector','inspector'),($3,'Other','client')",
+      [client, inspector, stranger],
+    );
+    await db.query(
+      `insert into inspection_requests(id,client_id,inspector_id,client_name,inspector_name,details,starts_at,ends_at,timezone,status)
+       values($1,$2,$3,'Client','Inspector','{}',now(),now()+interval '2 hours','America/Toronto','in_progress')`,
+      [id, client, inspector],
+    );
+    async function as(user) {
+      await db.exec("reset role");
+      await db.query("select set_config('app.user',$1,false)", [user]);
+      await db.exec("set role authenticated");
+    }
+    const row = async () =>
+      (await db.query("select * from inspection_requests where id=$1", [id]))
+        .rows[0];
+    const files = async () =>
+      (
+        await db.query(
+          "select name from storage.objects where bucket_id='inspection-reports' order by name",
+        )
+      ).rows.map((x) => x.name.split("/")[1]);
+    const call = (fn, version, path) =>
+      db.query(`select * from ${fn}($1,$2,$3)`, [id, version, path]);
+    const upload = (name) =>
+      db.query(
+        "insert into storage.objects(bucket_id,name) values('inspection-reports',$1)",
+        [id + "/" + name],
+      );
+    const lastEvent = async () =>
+      (
+        await db.query(
+          "select action from inspection_events where request_id=$1 order by id desc limit 1",
+          [id],
+        )
+      ).rows[0].action;
+
+    // The AI draft is private to the assigned inspector.
+    await as(inspector);
+    const saved = (
+      await db.query("select * from save_professional_draft($1,$2)", [
+        id,
+        { summary: { overview: "Fair condition." } },
+      ])
+    ).rows[0];
+    assert.equal(saved.version, 1);
+    assert.equal(
+      (
+        await db.query("select * from save_professional_draft($1,$2)", [
+          id,
+          { summary: { overview: "Edited." } },
+        ])
+      ).rows[0].version,
+      2,
+    );
+    await assert.rejects(
+      () =>
+        db.query("select save_professional_draft($1,$2)", [
+          id,
+          { big: "x".repeat(700000) },
+        ]),
+      /too large/,
+    );
+    await as(client);
+    assert.equal(
+      (await db.query("select * from inspection_professional_drafts")).rows
+        .length,
+      0,
+    );
+    await assert.rejects(
+      () => db.query("select save_professional_draft($1,$2)", [id, {}]),
+      /assigned inspector/,
+    );
+    await assert.rejects(
+      () =>
+        db.query("update inspection_requests set professional_report_path='x'"),
+      /permission denied/,
+    );
+
+    // Deliver the professional report first: the inspection is completed.
+    await as(inspector);
+    await upload("pro-1.pdf");
+    let r = await row();
+    await assert.rejects(
+      () => call("deliver_professional_report", r.version, id + "/missing.pdf"),
+      /Upload a report/,
+    );
+    r = (
+      await call("deliver_professional_report", r.version, id + "/pro-1.pdf")
+    ).rows[0];
+    assert.equal(r.status, "completed");
+    assert.equal(r.professional_report_path, id + "/pro-1.pdf");
+    assert.equal(r.report_path, null);
+    assert.equal(await lastEvent(), "professional_report_delivered");
+    assert.match(r.report_number, /^NDI-\d{4}-00001$/);
+    await as(client);
+    assert.deepEqual(await files(), ["pro-1.pdf"]);
+    await assert.rejects(
+      () => call("deliver_professional_report", r.version, id + "/pro-1.pdf"),
+      /unavailable/,
+    );
+    await as(stranger);
+    assert.deepEqual(await files(), []);
+
+    // The basic report can follow; it counts as delivered, not replaced.
+    await as(inspector);
+    await upload("basic-1.pdf");
+    await assert.rejects(
+      () => call("deliver_inspection_report", r.version, id + "/pro-1.pdf"),
+      /already delivered/,
+    );
+    r = (
+      await call("deliver_inspection_report", r.version, id + "/basic-1.pdf")
+    ).rows[0];
+    assert.equal(await lastEvent(), "report_delivered");
+    await as(client);
+    assert.deepEqual(await files(), ["basic-1.pdf", "pro-1.pdf"]);
+
+    // Delivered files cannot be deleted while the client can see them.
+    await as(inspector);
+    assert.equal(
+      (
+        await db.query(
+          "delete from storage.objects where bucket_id='inspection-reports' returning name",
+        )
+      ).rows.length,
+      0,
+    );
+
+    // Removing the basic report keeps the inspection completed (professional still delivered).
+    r = (
+      await db.query("select * from remove_inspection_report($1,$2,$3)", [
+        id,
+        r.version,
+        "",
+      ])
+    ).rows[0];
+    assert.equal(r.status, "completed");
+    assert.equal(r.report_path, null);
+    await as(client);
+    assert.deepEqual(await files(), ["pro-1.pdf"]);
+
+    // Replace the professional report; the old file can then be deleted.
+    await as(inspector);
+    await upload("pro-2.pdf");
+    await assert.rejects(
+      () =>
+        call("deliver_professional_report", r.version - 1, id + "/pro-2.pdf"),
+      /Refresh/,
+    );
+    r = (
+      await call("deliver_professional_report", r.version, id + "/pro-2.pdf")
+    ).rows[0];
+    assert.equal(await lastEvent(), "professional_report_replaced");
+    assert.equal(
+      (
+        await db.query(
+          "delete from storage.objects where bucket_id='inspection-reports' and name=$1 returning name",
+          [id + "/pro-1.pdf"],
+        )
+      ).rows.length,
+      1,
+    );
+    await as(client);
+    assert.deepEqual(await files(), ["pro-2.pdf"]);
+
+    // Removing the only delivered report returns the inspection to In progress.
+    await as(client);
+    await assert.rejects(
+      () =>
+        db.query("select remove_professional_report($1,$2,$3)", [
+          id,
+          r.version,
+          "",
+        ]),
+      /unavailable/,
+    );
+    await as(inspector);
+    r = (
+      await db.query("select * from remove_professional_report($1,$2,$3)", [
+        id,
+        r.version,
+        "Wrong photos",
+      ])
+    ).rows[0];
+    assert.equal(r.status, "in_progress");
+    assert.equal(r.professional_report_path, null);
+    assert.equal(await lastEvent(), "professional_report_removed");
+    await assert.rejects(
+      () =>
+        db.query("select remove_professional_report($1,$2,$3)", [
+          id,
+          r.version,
+          "",
+        ]),
+      /no delivered professional report/,
+    );
+    await as(client);
+    assert.deepEqual(await files(), []);
+    // The report number never changed.
+    await db.exec("reset role");
+    assert.match((await row()).report_number, /^NDI-\d{4}-00001$/);
   } finally {
     await db.close();
   }

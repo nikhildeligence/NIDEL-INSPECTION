@@ -16,7 +16,12 @@ test("report drafts, saved options and inspection media are private to the assig
  create table storage.objects(id bigint generated always as identity,bucket_id text,name text);
  alter table storage.objects enable row level security; grant select on storage.objects to anon; grant select,insert,delete on storage.objects to authenticated; grant usage on sequence storage.objects_id_seq to authenticated;
  create function storage.foldername(text) returns text[] language sql immutable as $$select string_to_array($1,'/')$$;`);
-    for (const file of ["01-bookings.sql", "02-inspection-reports.sql"])
+    for (const file of [
+      "01-bookings.sql",
+      "02-inspection-reports.sql",
+      "03-report-numbers.sql",
+      "04-professional-reports.sql",
+    ])
       await db.exec(
         await readFile(
           new URL("../../supabase/" + file, import.meta.url),

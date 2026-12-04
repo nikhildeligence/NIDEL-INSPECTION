@@ -14,9 +14,12 @@ export function Field({ label, children }) {
     </label>
   );
 }
-export function Badge({ status }) {
+// `label` overrides the usual name for the status (see badgeFor in booking-model.js).
+export function Badge({ status, label }) {
   return (
-    <span className={"bk-badge " + status}>{STATUS[status] || status}</span>
+    <span className={"bk-badge " + status}>
+      {label || STATUS[status] || status}
+    </span>
   );
 }
 export function ErrorNotice({ error }) {

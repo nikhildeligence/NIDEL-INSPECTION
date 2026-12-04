@@ -5,7 +5,12 @@ inspector, with filters and the selected request's details.
 import "../styles/bookings.css";
 import React, { useEffect, useState } from "react";
 import { ArrowRight, CalendarDays } from "lucide-react";
-import { formatTime } from "../model/booking-model.js";
+import {
+  badgeFor,
+  formatTime,
+  INBOX_FILTERS,
+  inFilter,
+} from "../model/booking-model.js";
 import { bookingError } from "../services/booking-service.js";
 import { Badge, ErrorNotice } from "./ui.jsx";
 import RequestDetail from "./RequestDetail.jsx";
@@ -32,14 +37,9 @@ export default function BookingInbox({ user, api = service }) {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the account or data source changes
   }, [api, user.id]);
-  const active = rows.filter(
-      (r) => !["cancelled", "declined", "completed"].includes(r.status),
-    ),
-    visible = rows.filter(
-      (r) =>
-        filter === "all" ||
-        (filter === "active" ? active.includes(r) : r.status === "completed"),
-    );
+  const active = rows.filter((r) => inFilter(r, "active")),
+    visible = rows.filter((r) => inFilter(r, filter)),
+    filters = INBOX_FILTERS[user.role === "inspector" ? "inspector" : "client"];
   return (
     <div className="bk-root">
       <div className="bk-facts">
@@ -80,15 +80,30 @@ export default function BookingInbox({ user, api = service }) {
         </header>
         <ErrorNotice error={error} />
         <div className="bk-actions">
-          {["all", "active", "reports"].map((f) => (
-            <button
-              key={f}
-              aria-pressed={f === filter}
-              onClick={() => setFilter(f)}
-            >
-              {f[0].toUpperCase() + f.slice(1)}
-            </button>
-          ))}
+          {filters.map(([f, label]) => {
+            // Inspectors see how many delivered reports are in each review step.
+            const count = ["questions", "waiting", "all_done"].includes(f)
+              ? rows.filter((r) => inFilter(r, f)).length
+              : 0;
+            return (
+              <button
+                key={f}
+                aria-pressed={f === filter}
+                onClick={() => setFilter(f)}
+              >
+                {label}
+                {count > 0 && (
+                  <span
+                    className={
+                      "bk-filter-count" + (f === "questions" ? " is-alert" : "")
+                    }
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
         {loading ? (
           <p role="status">Loading inspections…</p>
@@ -100,6 +115,7 @@ export default function BookingInbox({ user, api = service }) {
               (["confirmed", "in_progress", "completed"].includes(r.status) ||
                 r.prior_status === "confirmed");
             const Row = separatePage ? "a" : "button";
+            const badge = badgeFor(r, user.id);
             return (
               <Row
                 href={
@@ -126,9 +142,10 @@ export default function BookingInbox({ user, api = service }) {
                       ? r.client_name
                       : r.inspector_name}{" "}
                     · {formatTime(r.starts_at, r.timezone)} ({r.timezone})
+                    {r.report_number && " · Report no. " + r.report_number}
                   </small>
                 </span>
-                <Badge status={r.status} />
+                <Badge status={badge.key} label={badge.label} />
                 <ArrowRight size={18} />
               </Row>
             );

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Camera,
   CheckCircle2,
@@ -284,24 +284,48 @@ function Comments({ section, value, choices, onChange, onOwnComment }) {
 
 // "Generate AI description": asks the n8n workflow for a draft and shows it for
 // review. The description only changes when the inspector chooses to use it.
+// When the free Groq plan is busy, it waits as long as Groq asks and tries again
+// by itself (up to 3 times), with a countdown and a Stop button.
+const AI_RETRIES = 3;
 function AiDescription({ section, description, ready, onGenerate, onUse }) {
   const [ai, setAi] = useState({ status: "idle" });
-  const busy = ai.status === "busy";
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const busy = ai.status === "busy" || ai.status === "waiting";
   const noteId = section.id + "-ai-note";
-  async function generate() {
-    setAi((a) => ({ ...a, status: "busy", error: "" }));
+  async function generate(attempt = 0) {
+    clearTimeout(timer.current);
+    setAi((a) => ({ ...a, status: "busy", error: "", wait: 0 }));
     try {
       const result = await onGenerate();
       setAi({ status: "ready", text: result.description, model: result.model });
     } catch (e) {
+      if (e?.status === 429 && !e.daily && attempt < AI_RETRIES) {
+        let left = Math.min(60, Math.max(5, Math.ceil(e.retryIn || 20) + 1));
+        setAi((a) => ({ ...a, status: "waiting", wait: left }));
+        const tick = () => {
+          left -= 1;
+          if (left <= 0) return generate(attempt + 1);
+          setAi((a) => (a.status === "waiting" ? { ...a, wait: left } : a));
+          timer.current = setTimeout(tick, 1000);
+        };
+        timer.current = setTimeout(tick, 1000);
+        return;
+      }
       setAi((a) => ({
         ...a,
         status: "ready",
         error:
-          e?.message ||
-          "The AI could not write a description right now. Please try again.",
+          e?.status === 429 && !e.daily
+            ? "The AI is still busy. Please try again in a minute."
+            : e?.message ||
+              "The AI could not write a description right now. Please try again.",
       }));
     }
+  }
+  function stopWaiting() {
+    clearTimeout(timer.current);
+    setAi((a) => ({ ...a, status: a.text ? "ready" : "idle", wait: 0 }));
   }
   return (
     <>
@@ -311,18 +335,20 @@ function AiDescription({ section, description, ready, onGenerate, onUse }) {
           className="rb-ai-button"
           disabled={!ready || busy}
           aria-describedby={noteId}
-          onClick={generate}
+          onClick={() => generate()}
         >
           {busy ? (
             <Loader2 size={15} className="rb-spin" aria-hidden="true" />
           ) : (
             <WandSparkles size={15} aria-hidden="true" />
           )}{" "}
-          {busy
-            ? "Writing…"
-            : ai.text
-              ? "Write another"
-              : "Generate AI description"}
+          {ai.status === "waiting"
+            ? `Trying again in ${ai.wait} s…`
+            : busy
+              ? "Writing…"
+              : ai.text
+                ? "Write another"
+                : "Generate AI description"}
         </button>
         <small id={noteId}>
           {ready
@@ -331,6 +357,15 @@ function AiDescription({ section, description, ready, onGenerate, onUse }) {
         </small>
       </div>
       <div aria-live="polite">
+        {ai.status === "waiting" && (
+          <p className="rb-ai-wait">
+            The free AI plan allows only a few requests a minute, so this waits
+            and tries again by itself.{" "}
+            <button type="button" onClick={stopWaiting}>
+              Stop
+            </button>
+          </p>
+        )}
         {ai.error && (
           <p className="rb-ai-error" role="alert">
             <CircleAlert size={14} aria-hidden="true" /> {ai.error}

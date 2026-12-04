@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createReportService } from "../../src/features/inspection-report/services/report-service.js";
+import {
+  createReportService,
+  retrySeconds,
+} from "../../src/features/inspection-report/services/report-service.js";
 
 const URL = "http://n8n.test/webhook/nidel-ai-description";
 const SIGNED =
@@ -115,5 +118,96 @@ test("AI description explains an inactive workflow, n8n being off and a missing 
   await assert.rejects(
     createReportService(fakeClient()).aiDescription("r", section, [], ""),
     /VITE_AI_DESCRIPTION_URL/,
+  );
+});
+
+test("professional report sends the login token and every section, and explains errors", async () => {
+  const PRO_URL = "http://n8n.test/webhook/nidel-professional-report";
+  const sections = [{ id: "a", title: "Roof", rating: "pass" }];
+  await withFetch(
+    { status: 200, body: { reportNumber: "NDI-2026-00042", sections: [] } },
+    async (calls) => {
+      const result = await createReportService(fakeClient()).professionalReport(
+        "req-1",
+        sections,
+        PRO_URL,
+      );
+      assert.equal(result.reportNumber, "NDI-2026-00042");
+      assert.equal(calls[0].url, PRO_URL);
+      assert.equal(calls[0].init.headers.Authorization, "Bearer token-1");
+      assert.deepEqual(JSON.parse(calls[0].init.body), {
+        requestId: "req-1",
+        sections,
+      });
+    },
+  );
+  const api = createReportService(fakeClient());
+  await withFetch(
+    { status: 429, body: { error: "The free AI limit was reached." } },
+    async () =>
+      assert.rejects(
+        api.professionalReport("r", sections, PRO_URL),
+        /free AI limit/,
+      ),
+  );
+  await withFetch({ status: 404, body: {} }, async () =>
+    assert.rejects(
+      api.professionalReport("r", sections, PRO_URL),
+      /Activate it in n8n/,
+    ),
+  );
+  await withFetch(new TypeError("Failed to fetch"), async () =>
+    assert.rejects(
+      api.professionalReport("r", sections, PRO_URL),
+      /professional report workflow is active/,
+    ),
+  );
+  await assert.rejects(
+    api.professionalReport("r", sections, ""),
+    /VITE_PROFESSIONAL_REPORT_URL/,
+  );
+});
+
+test("busy AI: the wait Groq asks for is read, and a daily limit is told apart", async () => {
+  assert.equal(
+    retrySeconds("Please try again in 13.077s. Need more tokens?"),
+    13.077,
+  );
+  assert.equal(retrySeconds("Please try again in 7m12s."), 432);
+  assert.equal(retrySeconds("Please try again in 1h2m"), 3720);
+  assert.equal(retrySeconds("Please try again in 500ms."), 0.5);
+  assert.equal(retrySeconds("Rate limit reached"), null);
+  const minute =
+    "Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6970, Requested 3271. Please try again in 16.808s.";
+  await withFetch(
+    {
+      status: 429,
+      body: {
+        error: "The AI is busy right now. Please try again in a minute.",
+        detail: minute,
+      },
+    },
+    async () => {
+      const e = await createReportService(fakeClient())
+        .aiDescription("r", section, [], URL)
+        .catch((e) => e);
+      assert.equal(e.status, 429);
+      assert.equal(e.retryIn, 16.808);
+      assert.equal(e.daily, false);
+      assert.match(e.message, /busy/);
+    },
+  );
+  const day = minute
+    .replace("tokens per minute (TPM)", "tokens per day (TPD)")
+    .replace("16.808s", "7m12s");
+  await withFetch(
+    { status: 429, body: { error: "The AI is busy right now.", detail: day } },
+    async () => {
+      const e = await createReportService(fakeClient())
+        .aiDescription("r", section, [], URL)
+        .catch((e) => e);
+      assert.equal(e.daily, true);
+      assert.match(e.message, /today's AI limit.*about 8 minutes/);
+    },
   );
 });

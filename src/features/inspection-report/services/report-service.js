@@ -14,6 +14,13 @@ const BUCKET = "inspection-media";
 // before they expire), 10 minutes for photos sent to the AI description.
 const PHOTO_LINK_SECONDS = 60 * 60;
 const AI_PHOTO_LINK_SECONDS = 10 * 60;
+// n8n webhook for "Generate professional report". Set VITE_PROFESSIONAL_REPORT_URL
+// in .env.local; development falls back to a local n8n.
+const PROFESSIONAL_URL =
+  import.meta.env?.VITE_PROFESSIONAL_REPORT_URL ||
+  (import.meta.env?.DEV
+    ? "http://localhost:5678/webhook/nidel-professional-report"
+    : "");
 // n8n webhook for "Generate AI description" (n8n/README.md). Set
 // VITE_AI_DESCRIPTION_URL in .env.local; development falls back to a local n8n.
 const AI_URL =
@@ -27,6 +34,44 @@ export function reportError(e) {
     e?.message || "",
   )
     ? "Report storage is not set up yet. Run supabase/02-inspection-reports.sql in your project. Nothing was saved."
+    : e?.message || "Could not reach the server. Please try again.";
+}
+
+// Groq's free plan allows only a few requests a minute. Its "busy" reply says how
+// long to wait ("Please try again in 13.5s", "7m12s"); a daily limit says "per day".
+export function retrySeconds(text) {
+  const m = /try again in\s+([\d.hms]+)/i.exec(String(text || ""));
+  if (!m) return null;
+  const units = { h: 3600, m: 60, s: 1, ms: 0.001 };
+  let total = 0;
+  for (const [, n, unit] of m[1].matchAll(/([\d.]+)(h|ms|m|s)/g))
+    total += Number(n) * units[unit];
+  return total > 0 ? total : null;
+}
+const roughly = (seconds) =>
+  seconds < 90
+    ? "a minute"
+    : seconds < 90 * 60
+      ? `${Math.ceil(seconds / 60)} minutes`
+      : `${Math.ceil(seconds / 3600)} hours`;
+export function aiBusyError(body = {}) {
+  const detail = String(body.detail || "");
+  const wait = retrySeconds(detail);
+  const daily = /per day|\((TPD|RPD)\)/i.test(detail);
+  const e = Error(
+    daily
+      ? `The free Groq plan has used up today's AI limit. Try again in about ${wait ? roughly(wait) : "a few hours"}.`
+      : body.error || "The AI is busy right now. Please try again in a minute.",
+  );
+  e.status = 429;
+  e.retryIn = wait;
+  e.daily = daily;
+  return e;
+}
+
+export function professionalError(e) {
+  return /schema cache|does not exist|Could not find/i.test(e?.message || "")
+    ? "Professional reports are not set up yet. Run supabase/04-professional-reports.sql in your project."
     : e?.message || "Could not reach the server. Please try again.";
 }
 
@@ -199,9 +244,63 @@ export function createReportService(client) {
         throw Error(
           "The AI workflow isn't switched on. Publish (activate) it in n8n.",
         );
+      if (response.status === 429) throw aiBusyError(body);
       throw Error(
         body.error ||
           "The AI could not write a description right now. Please try again.",
+      );
+    },
+    // The inspector's working copy of the AI-written professional report.
+    loadProfessional: async (requestId) =>
+      result(
+        client
+          .from("inspection_professional_drafts")
+          .select("*")
+          .eq("request_id", requestId)
+          .maybeSingle(),
+      ),
+    saveProfessional: (requestId, data) =>
+      result(
+        client.rpc("save_professional_draft", {
+          request_id: requestId,
+          payload: data,
+        }),
+      ),
+    // Asks the n8n workflow to write the professional report from all sections.
+    // On the free AI plan this takes a few minutes.
+    async professionalReport(requestId, sections, url = PROFESSIONAL_URL) {
+      if (!url)
+        throw Error(
+          "The professional report is not set up. Add VITE_PROFESSIONAL_REPORT_URL to .env.local.",
+        );
+      if (!client) throw Error("Supabase is not connected.");
+      const { data } = await client.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) throw Error("Your login has expired. Please sign in again.");
+      let response;
+      try {
+        response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + token,
+          },
+          body: JSON.stringify({ requestId, sections }),
+        });
+      } catch {
+        throw Error(
+          "Couldn't reach the AI service. Check that n8n is running, the professional report workflow is active and its Allowed Origins include this site.",
+        );
+      }
+      const body = await response.json().catch(() => ({}));
+      if (response.ok && Array.isArray(body.sections)) return body;
+      if (response.status === 404)
+        throw Error(
+          "The professional report workflow isn't switched on. Activate it in n8n.",
+        );
+      throw Error(
+        body.error ||
+          "The AI could not write the professional report right now. Please try again.",
       );
     },
     // Live changes from other devices. Returns a function that stops listening.

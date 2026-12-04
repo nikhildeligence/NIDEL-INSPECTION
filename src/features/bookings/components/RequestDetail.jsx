@@ -2,17 +2,31 @@
 REQUEST DETAILS: everything about one inspection request for the client or
 the inspector: times, fee, proposals, actions (accept, reschedule, cancel,
 start, report), files, questions and activity history.
+After the report is delivered the inspector's part is done, and the client
+reviews it: "Everything is OK" (All done) or "I have a question". Payment is
+shown as coming soon.
 */
 import "../styles/bookings.css";
 import CustomReportDialog from "./CustomReportDialog.jsx";
 import InspectionStartDialog from "./InspectionStartDialog.jsx";
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Check, FileText, MessageSquare, Sparkles } from "lucide-react";
+import {
+  Check,
+  CircleCheck,
+  CircleHelp,
+  CreditCard,
+  FileText,
+  MessageSquare,
+  Reply,
+  Sparkles,
+} from "lucide-react";
 import {
   allowedActions,
+  badgeFor,
   formatTime,
   money,
   requestTimes,
+  reviewStage,
   selectedServices,
   serviceSummary,
   timeParts,
@@ -37,6 +51,13 @@ const labels = {
   deliver: "Deliver report",
   replace_report: "Replace report",
   delete_report: "Delete report",
+  client_done: "Everything is OK",
+  question: "Ask your inspector",
+};
+// Activity names that read better than the action's own name.
+const EVENT_NAMES = {
+  client_done: "everything is OK",
+  question: "question about the report",
 };
 // The plan popup loads only when an inspector clicks Generate report on a phone or tablet.
 const ReportPlanDialog = lazy(
@@ -64,7 +85,9 @@ export default function RequestDetail({
     [file, setFile] = useState(null),
     [url, setUrl] = useState(""),
     // Replace, Delete and Open report first ask which report: basic or professional.
-    [reportChoice, setReportChoice] = useState("");
+    [reportChoice, setReportChoice] = useState(""),
+    // Which report the open link and the delete form are about.
+    [reportKind, setReportKind] = useState("basic");
   const initial = timeParts(r.starts_at, r.timezone);
   const [proposal, setProposal] = useState({
     ...initial,
@@ -89,7 +112,10 @@ export default function RequestDetail({
     };
   }, [r.id, r.version, api, activityRevision]);
   const actions = allowedActions(r, user.id),
-    inspector = user.id === r.inspector_id;
+    inspector = user.id === r.inspector_id,
+    // After the report: "review", "question" or "all_done" (null before).
+    stage = reviewStage(r),
+    badge = badgeFor(r, user.id);
   // "Which report?" box, shown right under the Replace, Delete or Open report button.
   const reportChoiceBox = (kind) =>
     reportChoice === kind && (
@@ -101,35 +127,24 @@ export default function RequestDetail({
         <p id="report-choice-title">
           <strong>Which report do you want to {reportChoice}?</strong>
         </p>
-        <button
-          className="bk-primary"
-          disabled={busy}
-          onClick={async () => {
-            const choice = reportChoice;
-            setReportChoice("");
-            if (choice === "replace") setInspectionDialog("replace");
-            if (choice === "delete") {
-              setAction("delete_report");
-              setNote("");
-            }
-            if (choice === "open") {
-              setBusy(true);
-              try {
-                setUrl(await api.reportLink(r.report_path));
-              } catch (e) {
-                setError(bookingError(e));
-              } finally {
-                setBusy(false);
-              }
-            }
-          }}
-        >
-          Basic report
-        </button>
-        <button disabled aria-describedby="report-choice-soon">
-          Professional report
-          <small id="report-choice-soon">Coming soon</small>
-        </button>
+        {[
+          ["basic", "Basic report", r.report_path],
+          ["professional", "Professional report", r.professional_report_path],
+        ].map(([which, label, path], i) => {
+          // Replace also adds a report that was not sent yet.
+          const available = reportChoice === "replace" || Boolean(path);
+          return (
+            <button
+              key={which}
+              className={i === 0 ? "bk-primary" : ""}
+              disabled={busy || !available}
+              onClick={() => chooseReport(which, path)}
+            >
+              {label}
+              {!available && <small>Not sent</small>}
+            </button>
+          );
+        })}
         <button
           className="bk-report-choice-cancel"
           onClick={() => setReportChoice("")}
@@ -138,15 +153,37 @@ export default function RequestDetail({
         </button>
       </div>
     );
-  // Client: open the delivered basic report in a new tab (the tab opens straight
+  async function chooseReport(which, path) {
+    const choice = reportChoice;
+    setReportChoice("");
+    setReportKind(which);
+    if (choice === "replace")
+      setInspectionDialog(which === "professional" ? "replace-pro" : "replace");
+    if (choice === "delete") {
+      setAction("delete_report");
+      setNote("");
+    }
+    if (choice === "open") {
+      setBusy(true);
+      try {
+        setUrl(await api.reportLink(path));
+      } catch (e) {
+        setError(bookingError(e));
+      } finally {
+        setBusy(false);
+      }
+    }
+  }
+  // Client: open a delivered report in a new tab (the tab opens straight
   // away so the browser allows it; the link is short-lived and private).
-  async function openBasicReport() {
+  async function openReport(which, path) {
     const tab = openPendingTab();
+    setReportKind(which);
     setBusy(true);
     setError("");
     setUrl("");
     try {
-      const link = await api.reportLink(r.report_path);
+      const link = await api.reportLink(path);
       if (!tab.show(link)) setUrl(link);
     } catch (e) {
       tab.close();
@@ -155,16 +192,26 @@ export default function RequestDetail({
       setBusy(false);
     }
   }
-  // Client: jump to the conversation and start a message.
-  function messageInspector() {
+  // Jump to the conversation and start a message (or the client's question
+  // about the report).
+  function writeTo(kind = "message") {
     setReportChoice("");
     setDetailTab("activity");
-    setAction("message");
+    setAction(kind);
     setNote("");
     setError("");
     requestAnimationFrame(() =>
       document.querySelector(".bk-action-form textarea")?.focus(),
     );
+  }
+  const messageInspector = () => writeTo("message");
+  // Client: "Everything is OK" asks to confirm first (with an optional message).
+  function confirmAllDone() {
+    setReportChoice("");
+    setUrl("");
+    setAction("client_done");
+    setNote("");
+    setError("");
   }
   const actionLabel = (name) =>
     name === "deliver"
@@ -184,7 +231,10 @@ export default function RequestDetail({
         if (!file) throw Error("Choose a PDF report.");
         next = await api.uploadReport(r, file);
       } else if (action === "delete_report") {
-        next = await api.removeReport(r, note);
+        next =
+          reportKind === "professional"
+            ? await api.removeProfessionalReport(r, note)
+            : await api.removeReport(r, note);
       } else {
         let p = {};
         if (action === "propose") {
@@ -217,11 +267,16 @@ export default function RequestDetail({
           </span>
           <h2>{r.details.address}</h2>
         </div>
-        <Badge status={r.status} />
+        <Badge status={badge.key} label={badge.label} />
       </header>
       <p>
         {r.details.city}, {r.details.province} · {r.details.postal}
       </p>
+      {r.report_number && (
+        <p className="bk-report-number">
+          Report no. <strong>{r.report_number}</strong>
+        </p>
+      )}
       {!inspector && <InspectionProgress request={r} />}
       <div className="bk-facts">
         <div>
@@ -369,7 +424,9 @@ export default function RequestDetail({
                       : event.actor_id === r.inspector_id
                         ? r.inspector_name
                         : r.client_name}{" "}
-                    · {event.action.replaceAll("_", " ")}
+                    ·{" "}
+                    {EVENT_NAMES[event.action] ||
+                      event.action.replaceAll("_", " ")}
                   </strong>
                   <small>{formatTime(event.created_at, r.timezone)}</small>
                   {event.note && <p>{event.note}</p>}
@@ -386,9 +443,15 @@ export default function RequestDetail({
                 ? "Review this request"
                 : "Awaiting inspector response"
               : r.status === "completed"
-                ? inspector
-                  ? "Inspection completed"
-                  : "Your report is ready"
+                ? stage === "all_done"
+                  ? "All done"
+                  : inspector
+                    ? stage === "question"
+                      ? "The client has a question"
+                      : "Waiting for the client"
+                    : stage === "question"
+                      ? "Your question was sent"
+                      : "Your report is ready"
                 : r.status === "cancelled" || r.status === "declined"
                   ? "Request closed"
                   : inspector
@@ -422,6 +485,51 @@ export default function RequestDetail({
                 {r.prior_status === "confirmed"
                   ? "Your existing appointment stays in place until this change is accepted."
                   : "The appointment is reserved only after the other person accepts."}
+              </p>
+            </div>
+          )}
+          {stage && inspector && (
+            <div className={"bk-review-status is-" + stage}>
+              <p className="bk-review-done">
+                <CircleCheck size={16} aria-hidden="true" /> Your part is done:
+                the report was delivered.
+              </p>
+              {stage === "review" && (
+                <p>
+                  The client is reviewing the report. They will confirm
+                  everything is OK or ask you a question.
+                </p>
+              )}
+              {stage === "question" && (
+                <>
+                  <p>
+                    <strong>The client asked a question.</strong> Reply in
+                    Messages & activity.
+                    <small>
+                      Asked {formatTime(r.question_open_at, r.timezone)}
+                    </small>
+                  </p>
+                  <button
+                    className="bk-primary"
+                    disabled={busy}
+                    onClick={() => writeTo("message")}
+                  >
+                    <Reply size={15} aria-hidden="true" /> Reply to the client
+                  </button>
+                </>
+              )}
+              {stage === "all_done" && (
+                <p>
+                  <strong>All done.</strong> The client confirmed everything is
+                  OK.
+                  <small>
+                    Confirmed {formatTime(r.client_done_at, r.timezone)}
+                  </small>
+                </p>
+              )}
+              <p className="bk-review-pay">
+                <CreditCard size={15} aria-hidden="true" /> Payment: online
+                payment is coming soon.
               </p>
             </div>
           )}
@@ -476,7 +584,7 @@ export default function RequestDetail({
                 {a === "delete_report" && reportChoiceBox("delete")}
               </React.Fragment>
             ))}
-            {inspector && r.report_path && (
+            {inspector && (r.report_path || r.professional_report_path) && (
               <button
                 disabled={busy}
                 onClick={() => {
@@ -517,7 +625,7 @@ export default function RequestDetail({
               <button
                 className="bk-primary"
                 disabled={busy || !r.report_path}
-                onClick={openBasicReport}
+                onClick={() => openReport("basic", r.report_path)}
               >
                 Open basic report
               </button>
@@ -525,11 +633,92 @@ export default function RequestDetail({
                 <Sparkles size={18} aria-hidden="true" />
                 <div>
                   <strong>Professional report</strong>
-                  <small>A complete report written with AI</small>
+                  <small>
+                    {r.professional_report_path
+                      ? "A complete report, ready to open"
+                      : "A complete report written with AI"}
+                  </small>
+                </div>
+                <span
+                  className={
+                    "bk-report-pill" +
+                    (r.professional_report_path ? " is-ready" : "")
+                  }
+                >
+                  {r.professional_report_path ? "Ready" : "Not ready yet"}
+                </span>
+              </div>
+              <button
+                className={r.professional_report_path ? "bk-primary" : ""}
+                disabled={busy || !r.professional_report_path}
+                onClick={() =>
+                  openReport("professional", r.professional_report_path)
+                }
+              >
+                Open professional report
+              </button>
+            </section>
+          )}
+          {!inspector && stage && stage !== "all_done" && (
+            <section className="bk-review" aria-labelledby="review-title">
+              <h4 id="review-title">Is everything OK?</h4>
+              <p>
+                {stage === "question"
+                  ? "Your inspector will answer in Messages & activity. When you are happy with the answer, confirm that everything is OK."
+                  : "Read your report. If everything is clear, confirm it. If something is not, ask your inspector."}
+              </p>
+              <button
+                className="bk-primary"
+                disabled={busy}
+                onClick={confirmAllDone}
+              >
+                <CircleCheck size={16} aria-hidden="true" /> Everything is OK
+              </button>
+              <button disabled={busy} onClick={() => writeTo("question")}>
+                <CircleHelp size={16} aria-hidden="true" />{" "}
+                {stage === "question"
+                  ? "Ask another question"
+                  : "I have a question"}
+              </button>
+            </section>
+          )}
+          {!inspector && stage && (
+            <section className="bk-pay" aria-labelledby="pay-title">
+              <h4 id="pay-title">Payment</h4>
+              <div className="bk-client-report">
+                <CreditCard size={18} aria-hidden="true" />
+                <div>
+                  <strong>Inspection fee</strong>
+                  <small>{money(r.price)}</small>
                 </div>
                 <span className="bk-report-pill is-soon">Coming soon</span>
               </div>
-              <button disabled>Open professional report</button>
+              <button disabled title="Online payment is coming soon">
+                {r.price === null || r.price === undefined
+                  ? "Pay now"
+                  : "Pay " + money(r.price)}
+              </button>
+              <small>
+                Online payment is coming soon. For now, pay your inspector as
+                agreed.
+              </small>
+            </section>
+          )}
+          {!inspector && stage === "all_done" && (
+            <section
+              className="bk-review is-all_done"
+              aria-labelledby="review-title"
+            >
+              <h4 id="review-title">
+                <CircleCheck size={17} aria-hidden="true" /> All done
+              </h4>
+              <p>
+                You confirmed everything is OK. Your reports stay here, and you
+                can still message your inspector.
+                <small>
+                  Confirmed {formatTime(r.client_done_at, r.timezone)}
+                </small>
+              </p>
             </section>
           )}
           {!inspector && (
@@ -540,7 +729,7 @@ export default function RequestDetail({
           {url && (
             <p>
               <a href={url} target="_blank" rel="noreferrer">
-                View basic report PDF (link expires in 60 seconds) ↗
+                View {reportKind} report PDF (link expires in 60 seconds) ↗
               </a>
             </p>
           )}
@@ -550,8 +739,10 @@ export default function RequestDetail({
                 {action === "deliver"
                   ? "Upload custom basic report"
                   : action === "delete_report"
-                    ? "Delete basic report"
-                    : actionLabel(action) || "Send message"}
+                    ? `Delete ${reportKind} report`
+                    : action === "client_done"
+                      ? "Is everything OK?"
+                      : actionLabel(action) || "Send message"}
               </h3>
               {action === "propose" && (
                 <>
@@ -601,11 +792,20 @@ export default function RequestDetail({
                       ? "Reason (required)"
                       : action === "delete_report"
                         ? "Reason (optional, shown to the client)"
-                        : "Message / notes"
+                        : action === "question"
+                          ? "Your question"
+                          : action === "client_done"
+                            ? "Message to your inspector (optional)"
+                            : "Message / notes"
                   }
                 >
                   <textarea
-                    required={["cancel", "decline", "message"].includes(action)}
+                    required={[
+                      "cancel",
+                      "decline",
+                      "message",
+                      "question",
+                    ].includes(action)}
                     minLength={
                       ["cancel", "decline"].includes(action) ? 3 : undefined
                     }
@@ -629,11 +829,29 @@ export default function RequestDetail({
                   the inspection complete.
                 </p>
               )}
+              {action === "client_done" && (
+                <p>
+                  This tells your inspector that the inspection is all done.
+                  Your reports stay available, and you can still send messages.
+                </p>
+              )}
+              {action === "question" && (
+                <p>
+                  Your inspector sees your question in Messages & activity and
+                  replies there.
+                </p>
+              )}
               {action === "delete_report" && (
                 <p className="bk-delete-report-warning">
-                  The client loses access to this basic report straight away and
-                  the file is deleted. The inspection returns to In progress so
-                  you can add a new report.
+                  The client loses access to this {reportKind} report straight
+                  away and the file is deleted.{" "}
+                  {(
+                    reportKind === "professional"
+                      ? r.report_path
+                      : r.professional_report_path
+                  )
+                    ? `The ${reportKind === "professional" ? "basic" : "professional"} report stays available to the client.`
+                    : "The inspection returns to In progress so you can add a new report."}
                 </p>
               )}
               <div className="bk-actions">
@@ -657,9 +875,13 @@ export default function RequestDetail({
                     : action === "deliver"
                       ? "Deliver report & complete inspection"
                       : action === "delete_report"
-                        ? "Delete basic report"
-                        : "Confirm " +
-                          (actionLabel(action) || "message").toLowerCase()}
+                        ? `Delete ${reportKind} report`
+                        : action === "client_done"
+                          ? "Yes, everything is OK"
+                          : action === "question"
+                            ? "Send question"
+                            : "Confirm " +
+                              (actionLabel(action) || "message").toLowerCase()}
                 </button>
               </div>
             </form>
@@ -675,10 +897,19 @@ export default function RequestDetail({
             )}
         </aside>
       </div>
-      {["upload", "replace-upload"].includes(inspectionDialog) && (
+      {["upload", "replace-upload", "replace-upload-pro"].includes(
+        inspectionDialog,
+      ) && (
         <CustomReportDialog
           request={r}
-          replacing={inspectionDialog === "replace-upload"}
+          kind={
+            inspectionDialog === "replace-upload-pro" ? "professional" : "basic"
+          }
+          replacing={
+            inspectionDialog === "replace-upload-pro"
+              ? Boolean(r.professional_report_path)
+              : inspectionDialog === "replace-upload"
+          }
           api={api}
           onDelivered={onChange}
           onClose={() => setInspectionDialog(null)}
@@ -700,10 +931,15 @@ export default function RequestDetail({
           />
         </Suspense>
       )}
-      {["start", "report", "replace"].includes(inspectionDialog) && (
+      {["start", "report", "replace", "replace-pro"].includes(
+        inspectionDialog,
+      ) && (
         <InspectionStartDialog
           key={inspectionDialog}
-          mode={inspectionDialog}
+          mode={
+            inspectionDialog === "replace-pro" ? "replace" : inspectionDialog
+          }
+          kind={inspectionDialog === "replace-pro" ? "professional" : "basic"}
           request={r}
           onClose={() => setInspectionDialog(null)}
           onStart={async (checks) => {
@@ -715,6 +951,9 @@ export default function RequestDetail({
             // Development previews use sample report data instead.
             if (import.meta.env.DEV && location.pathname.startsWith("/dev/"))
               return openPage("/dev/report-builder");
+            // The professional report is written on the report page (Overview).
+            if (inspectionDialog === "replace-pro")
+              return openPage(`/inspector/inspections/${r.id}/report`);
             // Computers open the report page directly; phones and tablets plan
             // the order first, then use the camera.
             if (isComputer())
@@ -723,7 +962,11 @@ export default function RequestDetail({
           }}
           onUpload={() => {
             setInspectionDialog(
-              inspectionDialog === "replace" ? "replace-upload" : "upload",
+              inspectionDialog === "replace-pro"
+                ? "replace-upload-pro"
+                : inspectionDialog === "replace"
+                  ? "replace-upload"
+                  : "upload",
             );
             setAction("");
             setError("");

@@ -433,7 +433,7 @@ body:has(.rb-page) {
 }
 .rb-property {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto 1fr auto;
   gap: 24px;
   background: #fff;
   border: 1px solid var(--rb-line);
@@ -449,6 +449,112 @@ body:has(.rb-page) {
 .rb-property p strong {
   color: var(--rb-ink);
   font-weight: 600;
+}
+/* House photo (cover of the professional report) */
+.rb-house {
+  width: 150px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.rb-house-photo,
+.rb-house-empty {
+  width: 150px;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  position: relative;
+}
+.rb-house-photo {
+  background: var(--rb-brand-soft);
+  border: 1px solid var(--rb-line);
+}
+.rb-house-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.rb-house-photo.is-busy img {
+  opacity: 0.55;
+}
+.rb-house-state {
+  position: absolute;
+  inset: auto 6px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rb-ink);
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+.rb-house-state svg {
+  animation: rb-house-spin 1s linear infinite;
+}
+@keyframes rb-house-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.rb-house-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1.5px dashed var(--rb-field);
+  background: #fbfcfa;
+  color: var(--rb-brand);
+  cursor: pointer;
+  font: inherit;
+  padding: 8px;
+  text-align: center;
+}
+.rb-house-empty:hover {
+  border-color: var(--rb-brand);
+  background: var(--rb-brand-soft);
+}
+.rb-house-empty strong {
+  font-size: 13px;
+}
+.rb-house-empty small {
+  font-size: 11.5px;
+  color: var(--rb-muted);
+}
+.rb-house-actions {
+  display: flex;
+  gap: 6px;
+}
+.rb-house-actions button,
+.rb-house-error button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rb-brand);
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.rb-house-actions button:hover,
+.rb-house-error button:hover {
+  text-decoration: underline;
+}
+.rb-house-actions button + button {
+  color: var(--rb-muted);
+  margin-left: auto;
+}
+.rb-property .rb-house-error {
+  font-size: 12px;
+  color: var(--rb-defective);
+  margin: 0;
 }
 .rb-services {
   list-style: none;
@@ -780,6 +886,21 @@ body:has(.rb-page) {
 .rb-ai-error svg {
   flex: none;
   margin-top: 2px;
+}
+.rb-ai-wait {
+  margin: 8px 0 0;
+  color: var(--rb-muted);
+  font-size: 13px;
+}
+.rb-ai-wait button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--rb-brand);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .rb-ai-draft {
   margin-top: 10px;
@@ -1661,14 +1782,20 @@ body:has(.rb-page) {
     grid-template-columns: minmax(0, 1fr) 280px;
   }
   .rb-property {
-    grid-template-columns: 1fr;
+    grid-template-columns: auto 1fr;
   }
   .rb-property dl {
+    grid-column: 1 / -1;
     border-left: 0;
     padding-left: 0;
     border-top: 1px solid var(--rb-line);
     padding-top: 12px;
     justify-content: start;
+  }
+}
+@media (max-width: 560px) {
+  .rb-property {
+    grid-template-columns: 1fr;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1769,4 +1896,118 @@ body:has(.rb-page) {
 }
 .rb-root .rb-category-tools .rb-link:hover:not(:disabled) {
   text-decoration: underline;
+}
+
+/* Professional report: writing, review and the report card state */
+.rb-report-state.is-draft {
+  background: #f0eafa;
+  color: #5b3fa0;
+}
+.rb-pro-writing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  padding: 10px 6px 6px;
+}
+.rb-pro-writing svg {
+  color: #5b3fa0;
+}
+.rb-pro-writing p {
+  color: var(--rb-muted);
+  max-width: 460px;
+}
+.rb-pro-writing progress {
+  width: min(360px, 100%);
+  accent-color: #5b3fa0;
+}
+.rb-modal-body .rb-callout + .rb-pro-part,
+.rb-modal-body .rb-error + .rb-pro-part {
+  margin-top: 16px;
+}
+.rb-callout p {
+  margin-top: 4px;
+}
+.rb-pro-part {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rb-line);
+}
+.rb-pro-part > h3 {
+  font-size: 16px;
+  color: var(--rb-brand);
+}
+.rb-pro-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--rb-line);
+  border-radius: 12px;
+  padding: 14px;
+  background: #fbfcfa;
+}
+.rb-pro-section > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rb-pro-section h4 {
+  font-size: 15px;
+}
+.rb-pro-section .rb-pill.is-pass {
+  background: var(--rb-pass-bg);
+  color: var(--rb-pass);
+}
+.rb-pro-section .rb-pill.is-not_inspected {
+  background: #eef1ee;
+  color: var(--rb-muted);
+}
+.rb-pro-finding {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  border: 1px solid #e4dcf3;
+  border-left: 3px solid #5b3fa0;
+  border-radius: 10px;
+  padding: 10px 12px 12px;
+  margin: 0;
+  background: #fff;
+}
+.rb-pro-finding legend {
+  font-size: 12px;
+  font-weight: 700;
+  color: #5b3fa0;
+  padding: 0 4px;
+}
+.rb-pro-wide {
+  grid-column: 1 / -1;
+}
+.rb-root .rb-pro-remove,
+.rb-root .rb-pro-add {
+  justify-self: start;
+  align-self: flex-start;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.rb-root .rb-pro-remove {
+  color: #9b3529;
+}
+@media (max-width: 640px) {
+  .rb-pro-finding {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Development only: "Fill with test data" (npm run dev) */
+.rb-root .rb-dev-fill {
+  border: 1.5px dashed #9b7ad1;
+  color: #5b3fa0;
+  background: #faf7ff;
+}
+.rb-root .rb-dev-fill:hover:not(:disabled) {
+  background: #f0eafa;
 }

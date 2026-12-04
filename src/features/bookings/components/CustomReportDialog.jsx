@@ -12,11 +12,15 @@ import { validateReportFile } from "../model/report-file.js";
 export default function CustomReportDialog({
   request,
   replacing = false,
+  kind = "basic",
   api,
   onDelivered,
   onClose,
   onFinish,
 }) {
+  // The same dialog uploads the basic report or the professional report.
+  const name = kind === "professional" ? "professional" : "basic",
+    Name = name[0].toUpperCase() + name.slice(1);
   const dialog = useRef(null),
     input = useRef(null),
     selection = useRef(0),
@@ -82,7 +86,10 @@ export default function CustomReportDialog({
     setError("");
     setPhase("Uploading report…");
     try {
-      const next = await api.uploadReport(request, file, setPhase);
+      const next =
+        kind === "professional"
+          ? await api.uploadProfessionalReport(request, file, setPhase)
+          : await api.uploadReport(request, file, setPhase);
       onDelivered(next);
       setStage("success");
     } catch (e) {
@@ -112,14 +119,16 @@ export default function CustomReportDialog({
       <header>
         <h2 id="custom-report-title">
           {stage === "preview"
-            ? "Basic report preview"
+            ? `${Name} report preview`
             : stage === "success"
               ? replacing
-                ? "Basic report replaced"
-                : "Basic report sent"
+                ? `${Name} report replaced`
+                : `${Name} report sent`
               : replacing
-                ? "Replace with a custom basic report"
-                : "Upload custom basic report"}
+                ? `Replace with a custom ${name} report`
+                : name === "basic"
+                  ? "Upload custom basic report"
+                  : "Upload professional report"}
         </h2>
         <div className="bk-report-header-actions">
           {stage === "preview" && url && (
@@ -142,8 +151,8 @@ export default function CustomReportDialog({
             <CheckCircle2 size={46} />
             <h3>
               {replacing
-                ? "Custom basic report sent to the client"
-                : "Custom basic report sent successfully"}
+                ? `Custom ${name} report sent to the client`
+                : `Custom ${name} report sent successfully`}
             </h3>
             <p>
               {replacing

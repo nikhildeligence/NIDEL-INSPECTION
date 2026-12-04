@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   Circle,
   CloudOff,
+  House,
   Loader2,
   Monitor,
   Plus,
@@ -40,6 +41,7 @@ import {
 } from "../model/report-model.js";
 import { NOT_INSPECTED_REASONS } from "../model/report-templates.js";
 import { reportError, toMedia } from "../services/report-service.js";
+import { HOUSE_PHOTO } from "../model/report-media.js";
 import {
   createUploadQueue,
   createUploadStore,
@@ -86,6 +88,8 @@ export default function CapturePage({
     [links, setLinks] = useState({}),
     [screen, setScreen] = useState({ type: "loading" }),
     [error, setError] = useState(""),
+    [houseAsked, setHouseAsked] = useState(false),
+    [newHouse, setNewHouse] = useState(""),
     [pendingPatches, setPendingPatches] = useState(0),
     [online, setOnline] = useState(
       typeof navigator === "undefined" ? true : navigator.onLine,
@@ -211,6 +215,7 @@ export default function CapturePage({
           setMedia((list) =>
             list.some((m) => m.id === uploaded.id) ? list : [...list, uploaded],
           );
+        if (uploaded?.sectionId === HOUSE_PHOTO) setNewHouse(uploaded.id);
       },
     });
     queueRef.current = q;
@@ -249,10 +254,29 @@ export default function CapturePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missingKey]);
 
-  // Starting point: next section in order, or the section list for custom.
+  // A new house photo replaces the earlier one once it has uploaded.
+  useEffect(() => {
+    if (!newHouse) return;
+    const old = media.filter(
+      (m) => m.sectionId === HOUSE_PHOTO && m.id !== newHouse,
+    );
+    if (!old.length) return;
+    setMedia((list) => list.filter((m) => !old.includes(m)));
+    for (const m of old)
+      reportApi
+        .removeMedia(m.id)
+        .catch(quietly("removing the earlier house photo"));
+  }, [newHouse, media, reportApi]);
+
+  // Starting point: the house photo first (once, if there isn't one yet), then the
+  // next section in order, or the section list for custom.
   useEffect(() => {
     if (screen.type !== "start" || !draft) return;
-    if (mode === "custom") setScreen({ type: "list" });
+    const hasHouse =
+      media.some((m) => m.sectionId === HOUSE_PHOTO) ||
+      queue.some((q) => q.sectionId === HOUSE_PHOTO);
+    if (!houseAsked && !hasHouse) setScreen({ type: "house" });
+    else if (mode === "custom") setScreen({ type: "list" });
     else {
       const next = sequence.find(
         ({ section }) => captureStatus(draft.values[section.id]) === "todo",
@@ -263,7 +287,7 @@ export default function CapturePage({
           : { type: "finish" },
       );
     }
-  }, [screen.type, draft, mode, sequence]);
+  }, [screen.type, draft, mode, sequence, houseAsked, media, queue]);
 
   const photosFor = (sectionId) => [
     ...media
@@ -350,6 +374,41 @@ export default function CapturePage({
           }}
         />
       </main>
+    );
+
+  // House photo for the professional report cover: one photo, Skip to go on without.
+  const afterHouse = () => {
+    setHouseAsked(true);
+    setScreen({ type: "start" });
+  };
+  if (screen.type === "house")
+    return (
+      <CameraView
+        key="house-photo"
+        crumb="Report cover"
+        title="House photo"
+        step="The front of the house, for the professional report cover"
+        photos={photosFor(HOUSE_PHOTO).slice(-1)}
+        status={statusText}
+        onShot={(blob, type, name) => {
+          const id = uuid();
+          previews.current.set(id, URL.createObjectURL(blob));
+          queueRef.current.add({
+            id,
+            requestId,
+            sectionId: HOUSE_PHOTO,
+            blob,
+            type,
+            name: name || "house-photo.jpg",
+          });
+        }}
+        onDone={afterHouse}
+        onSkip={afterHouse}
+        onClose={() => {
+          setHouseAsked(true);
+          setScreen({ type: "list" });
+        }}
+      />
     );
 
   const current = screen.sectionId ? entry(screen.sectionId) : null;
@@ -650,6 +709,38 @@ export default function CapturePage({
           {error}
         </p>
       )}
+      <section className="cap-group" aria-label="Report cover">
+        <h2>
+          <House size={16} aria-hidden="true" /> Report cover
+        </h2>
+        <ul>
+          <li>
+            <button
+              type="button"
+              className={
+                "cap-row is-" +
+                (photosFor(HOUSE_PHOTO).length ? "done" : "todo")
+              }
+              onClick={() => setScreen({ type: "house" })}
+            >
+              {photosFor(HOUSE_PHOTO).length ? (
+                <CheckCircle2 size={20} />
+              ) : (
+                <Circle size={20} />
+              )}
+              <span>
+                <strong>House photo</strong>
+                <small>
+                  {photosFor(HOUSE_PHOTO).length
+                    ? "Added · tap to take a new one"
+                    : "Optional · for the professional report cover"}
+                </small>
+              </span>
+              <Camera size={18} aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
+      </section>
       {draft.categories.map((c) => (
         <section key={c.id} className="cap-group" aria-label={c.title}>
           <h2>

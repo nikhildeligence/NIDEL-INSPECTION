@@ -35,6 +35,7 @@ export default function BookingPreview() {
         ]),
       ),
     };
+    let reportCount = 41;
     let rows = [],
       events = [],
       attachments = [],
@@ -152,14 +153,61 @@ export default function BookingPreview() {
             report_path: r.id + "/" + uuid() + ".pdf",
           });
         if (a === "report_removed")
-          Object.assign(next, { status: "in_progress", report_path: null });
+          Object.assign(next, {
+            status: next.professional_report_path ? "completed" : "in_progress",
+            report_path: null,
+          });
+        if (
+          a === "professional_report_delivered" ||
+          a === "professional_report_replaced"
+        )
+          Object.assign(next, {
+            status: "completed",
+            professional_report_path: r.id + "/" + uuid() + ".pdf",
+          });
+        if (a === "professional_report_removed")
+          Object.assign(next, {
+            status: next.report_path ? "completed" : "in_progress",
+            professional_report_path: null,
+          });
+        // Like supabase/05-client-review.sql: the client's review of the report.
+        const client = actor === next.client_id;
+        if (
+          (a === "message" || a === "question") &&
+          next.status === "completed" &&
+          !next.client_done_at
+        )
+          next.question_open_at = client
+            ? next.question_open_at || new Date().toISOString()
+            : null;
+        if (a === "client_done")
+          Object.assign(next, {
+            client_done_at: new Date().toISOString(),
+            question_open_at: null,
+          });
+        if (next.status !== "completed")
+          Object.assign(next, { client_done_at: null, question_open_at: null });
+        // Like the database: a report number is given once, when first confirmed.
+        if (
+          !next.report_number &&
+          ["confirmed", "in_progress", "completed"].includes(next.status)
+        )
+          next.report_number =
+            "NDI-" +
+            new Date().getFullYear() +
+            "-" +
+            String(++reportCount).padStart(5, "0");
         rows = rows.map((x) => (x.id === r.id ? next : x));
         events.push({
           id: events.length + 1,
           request_id: r.id,
           actor_id: actor,
           action: a,
-          note: n,
+          note:
+            a === "client_done"
+              ? "Everything is OK. The inspection is all done." +
+                (n?.trim() ? " " + n.trim() : "")
+              : n,
           created_at: new Date().toISOString(),
         });
         return structuredClone(next);
@@ -219,6 +267,23 @@ export default function BookingPreview() {
             : "Preview: report delivered. No file is stored.",
         );
       },
+      uploadProfessionalReport: async (r, file, onPhase = () => {}) => {
+        await validateReportFile(file);
+        onPhase("Submitting report…");
+        return api.act(
+          r,
+          r.professional_report_path
+            ? "professional_report_replaced"
+            : "professional_report_delivered",
+          "Preview: professional report delivered. No file is stored.",
+        );
+      },
+      removeProfessionalReport: async (r, reason = "") =>
+        api.act(
+          r,
+          "professional_report_removed",
+          reason.trim() || "The inspector removed the professional report.",
+        ),
       removeReport: async (r, reason = "") =>
         api.act(
           r,

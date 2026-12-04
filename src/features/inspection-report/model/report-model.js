@@ -490,5 +490,9 @@ export function reportFileName(request) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 40);
-  return `NiDel-basic-inspection-report-${place || "property"}.pdf`;
+  const number = String(request?.report_number || "").replace(
+    /[^A-Za-z0-9-]/g,
+    "",
+  );
+  return `NiDel-basic-inspection-report-${number ? number + "-" : ""}${place || "property"}.pdf`;
 }

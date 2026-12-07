@@ -6,6 +6,10 @@ import { blankProfile, DAYS } from "../../inspector-profile/inspector-model.js";
 import { ProfessionalProfile } from "../components/PublicProfile.jsx";
 import { validateReportFile } from "../model/report-file.js";
 import { uuid } from "../../../lib/uuid.js";
+import { previewAlertService } from "../../notifications/alert-groups.js";
+
+// Email alert choices for the preview, kept in memory.
+const previewAlerts = previewAlertService();
 export default function BookingPreview() {
   const [role, setRole] = useState("client");
   const store = useMemo(() => {
@@ -342,6 +346,7 @@ export default function BookingPreview() {
         <ClientWorkspace
           user={user}
           api={store.api}
+          alerts={previewAlerts}
           logout={async () => {
             location.href = "/";
           }}

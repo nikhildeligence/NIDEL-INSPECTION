@@ -1,5 +1,7 @@
 import BookingInbox from "../bookings/components/BookingInbox.jsx";
 import ListingSettings from "../bookings/components/ListingSettings.jsx";
+import EmailAlertSettings from "../notifications/EmailAlertSettings.jsx";
+import { previewAlertService } from "../notifications/alert-groups.js";
 import React, { useEffect, useRef, useState } from "react";
 import {
   House,
@@ -43,6 +45,8 @@ import {
 } from "./workspace-model.js";
 import "./inspector-workspace.css";
 
+// Development preview (/dev/inspector-settings): email choices kept in memory.
+const previewAlerts = previewAlertService();
 function Panel({ title, icon: Icon, action, children, className = "" }) {
   return (
     <section className={`iw-panel ${className}`}>
@@ -864,12 +868,12 @@ export default function InspectorWorkspace({
                     </div>
                   </fieldset>
                 </form>
-                <Panel title="Notifications" icon={Bell}>
-                  <p>
-                    Booking alerts, report reminders, email and SMS preferences
-                    will be available when those services launch.
-                  </p>
-                  <span className="iw-tag">Not active yet</span>
+                <Panel title="Email alerts" icon={Bell}>
+                  <EmailAlertSettings
+                    role="inspector"
+                    email={user.email}
+                    api={preview ? previewAlerts : undefined}
+                  />
                 </Panel>
               </div>
               <aside className="iw-stack" aria-label="Account and listing">

@@ -1338,3 +1338,400 @@ footer small {
     inset: -4px -6px;
   }
 }
+
+/* SHARED MOTION: soft entrance effects used by the homepage and the login and
+   signup pages. Each animation starts from a hidden state and ends at the
+   element's normal look, so with "reduce motion" (see above) or without
+   animation support everything simply shows as before. */
+:root {
+  --soft-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+@keyframes soft-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+@keyframes soft-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes soft-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes soft-focus {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(0.12em);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* Lines draw themselves (stroke-dasharray is longer than each icon line). */
+@keyframes draw-line {
+  from {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes soft-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+/* HOMEPAGE MOTION (HomePage.jsx, useHomeMotion). */
+/* Header: stays at the top and turns frosted after the first scroll. It slides
+   up a little instead of changing height, so the page below never jumps. */
+.site-header {
+  position: sticky;
+  top: 0;
+  transition:
+    top 0.35s var(--soft-ease),
+    background-color 0.35s,
+    box-shadow 0.35s;
+}
+.site-header > .shell {
+  transition: transform 0.35s var(--soft-ease);
+}
+.site-header.is-scrolled {
+  top: -24px;
+  background: #fcfdf9c7;
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 10px 30px -18px #183c3240;
+}
+.site-header.is-scrolled > .shell {
+  transform: translateY(12px);
+}
+/* Hero text: each part rises in turn; the italic word comes into focus. */
+.hero-copy {
+  animation: none;
+}
+.hero-copy > .eyebrow,
+.hero-line,
+.hero-description,
+.hero-actions,
+.hero-note {
+  animation: soft-rise 0.9s var(--soft-ease) both;
+}
+.hero-line {
+  display: block;
+}
+.hero-copy > .eyebrow {
+  animation-delay: 0.05s;
+}
+.little-line {
+  transform-origin: left;
+  animation: grow-x 0.8s 0.25s var(--soft-ease) both;
+}
+.hero-line:first-child {
+  animation-delay: 0.15s;
+}
+.hero-line + .hero-line {
+  animation-delay: 0.3s;
+}
+.hero-line .serif {
+  display: inline-block;
+  animation: soft-focus 1.2s 0.5s var(--soft-ease) both;
+}
+.hero-description {
+  animation-delay: 0.5s;
+}
+.hero-actions {
+  animation-delay: 0.62s;
+}
+.hero-note {
+  animation-delay: 0.74s;
+}
+/* House: the outline draws itself, the colours fill in, then the + points
+   appear and pulse softly to invite a tap. */
+.house-draw :is(path, ellipse) {
+  fill: none;
+  stroke: #2f5c4b;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  opacity: 0;
+  animation: house-outline 2.4s var(--soft-ease) both;
+}
+.house-draw :nth-child(3),
+.house-draw :nth-child(4),
+.house-draw :nth-child(5) {
+  animation-delay: 0.15s;
+}
+.house-draw :nth-child(n + 6) {
+  animation-delay: 0.3s;
+}
+@keyframes house-outline {
+  0% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  55% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+.house-scene svg > :not(defs, .house-draw, .scan) {
+  animation: soft-fade 1s 0.85s ease both;
+}
+/* Only during the intro, so the usual hover effect still eases afterwards. */
+.hero-art.is-intro .hotspot {
+  animation: soft-pop 0.55s 1.5s var(--soft-ease) both;
+}
+.hotspot::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1.5px solid #a6cc72;
+  opacity: 0;
+  pointer-events: none;
+  animation: hotspot-pulse 3.2s 2.2s ease-out infinite;
+}
+.hotspot:nth-of-type(2)::before {
+  animation-delay: 2.6s;
+}
+.hotspot:nth-of-type(3)::before {
+  animation-delay: 3s;
+}
+.hotspot.selected::before {
+  animation: none;
+}
+@keyframes hotspot-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  45%,
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+.inspection-tag {
+  animation-delay: 1.4s;
+}
+.hero-art.is-intro .detail-card {
+  animation-delay: 1.5s;
+}
+/* Scroll reveal: hidden only while JavaScript is ready to show them again. */
+.home-motion [data-reveal="up"],
+.home-motion [data-reveal="stagger"] > *,
+.home-motion .principles .shell > * {
+  transition:
+    opacity 0.9s var(--soft-ease),
+    transform 0.9s var(--soft-ease);
+}
+.home-motion [data-reveal="up"]:not([data-shown]),
+.home-motion [data-reveal="stagger"] > :not([data-shown]),
+.home-motion .principles:not([data-shown]) .shell > * {
+  opacity: 0;
+  transform: translateY(28px);
+}
+.home-motion .principles:not([data-shown]) .shell > * {
+  transform: translateY(12px);
+}
+.home-motion .approach-right[data-reveal] {
+  transition-delay: 0.12s;
+}
+.home-motion [data-reveal="stagger"] > :nth-child(2),
+.home-motion .principles .shell > :nth-child(2) {
+  transition-delay: 0.12s;
+}
+.home-motion [data-reveal="stagger"] > :nth-child(3),
+.home-motion .principles .shell > :nth-child(3) {
+  transition-delay: 0.24s;
+}
+.home-motion .principles .shell > :nth-child(4) {
+  transition-delay: 0.36s;
+}
+/* Icon strip: a light sweeps along the top line and each icon draws itself. */
+.principles {
+  position: relative;
+}
+.principles::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, #a6cc72, #6f9b4a 60%, #a6cc7200);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+}
+.home-motion .principles[data-shown]::before {
+  animation: line-sweep 1.8s 0.1s var(--soft-ease) both;
+}
+@keyframes line-sweep {
+  0% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  70% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+.home-motion .principles[data-shown] svg > * {
+  animation: draw-line 1.3s 0.3s ease both;
+}
+.home-motion .principles[data-shown] .shell > :nth-child(3) svg > * {
+  animation-delay: 0.45s;
+}
+.home-motion .principles[data-shown] .shell > :nth-child(4) svg > * {
+  animation-delay: 0.6s;
+}
+/* Workflow cards: the date gets picked, the camera flashes and the report
+   is checked as each card comes into view; the picture lifts on hover. */
+.workflow-visual {
+  transition:
+    transform 0.4s var(--soft-ease),
+    box-shadow 0.4s var(--soft-ease);
+}
+@media (hover: hover) {
+  .workflow-card:hover .workflow-visual {
+    transform: translateY(-4px);
+    box-shadow: 0 16px 30px -18px #2c4a2a40;
+  }
+}
+.home-motion [data-shown] .mini-calendar b {
+  animation: date-pick 0.8s 0.6s var(--soft-ease) both;
+}
+@keyframes date-pick {
+  from {
+    background-color: transparent;
+    box-shadow: 0 0 0 0 #a6cc72;
+  }
+  60% {
+    background-color: var(--lime);
+    box-shadow: 0 0 0 6px #a6cc7200;
+  }
+}
+.mini-capture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.home-motion [data-shown] .mini-capture::after {
+  animation: camera-flash 0.8s 0.75s ease-out both;
+}
+@keyframes camera-flash {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+  }
+}
+.home-motion [data-shown] .mini-capture svg {
+  animation: soft-pop 0.45s 1.25s var(--soft-ease) both;
+}
+.mini-report span {
+  transform-origin: left;
+}
+.home-motion [data-shown] .mini-report span {
+  animation: grow-x 0.7s 0.7s var(--soft-ease) both;
+}
+.home-motion [data-shown] .mini-report span:nth-child(2) {
+  animation-delay: 0.82s;
+}
+.home-motion [data-shown] .mini-report span:nth-child(3) {
+  animation-delay: 0.94s;
+}
+.home-motion [data-shown] .mini-report svg > * {
+  animation: draw-line 0.9s 1.15s ease both;
+}
+/* Closing box: the big house outline draws itself slowly, then floats; the
+   button gets a soft shine on hover. */
+.home-motion .closing[data-shown] .closing-house path {
+  animation: draw-line 2.6s 0.35s var(--soft-ease) both;
+}
+.home-motion .closing[data-shown] .closing-house svg {
+  animation: soft-float 9s 3s ease-in-out infinite;
+}
+.button-lime {
+  isolation: isolate;
+}
+.button-lime::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(
+      110deg,
+      transparent 35%,
+      #ffffffb3 50%,
+      transparent 65%
+    )
+    110% 0 / 250% 100% no-repeat;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .button-lime:hover::after {
+    background-position: -10% 0;
+    transition: background-position 0.9s var(--soft-ease);
+  }
+}
+/* Tablets (two narrow columns): a little more room so the details card sits
+   below the house and never hides a + point. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .hero-art {
+    height: 600px;
+  }
+  .house-scene {
+    top: 50px;
+  }
+}
+/* Phones: header slides up less, and the reveal travels a shorter distance. */
+@media (max-width: 760px) {
+  .site-header.is-scrolled {
+    top: -12px;
+  }
+  .site-header.is-scrolled > .shell {
+    transform: translateY(6px);
+  }
+  .home-motion [data-reveal="up"]:not([data-shown]),
+  .home-motion [data-reveal="stagger"] > :not([data-shown]) {
+    transform: translateY(18px);
+  }
+}
+@media print {
+  [data-reveal],
+  [data-reveal] > *,
+  .principles .shell > * {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

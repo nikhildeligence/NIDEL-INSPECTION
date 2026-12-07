@@ -1,17 +1,23 @@
 /*
-CLIENT WORKSPACE (/dashboard/client): explore inspectors, book an inspection
-and follow requests in the inbox.
+CLIENT WORKSPACE (/dashboard/client): explore inspectors, book an inspection,
+follow requests in the inbox and choose email alerts.
 */
 import "../styles/bookings.css";
 import React, { useEffect, useState } from "react";
-import { Check, ClipboardList, House, Plus, Search } from "lucide-react";
+import { Bell, Check, ClipboardList, House, Plus, Search } from "lucide-react";
 import InspectorDirectory from "../components/InspectorDirectory.jsx";
 import { ErrorNotice } from "../components/ui.jsx";
 import BookingInbox from "../components/BookingInbox.jsx";
 import FindInspector from "../components/FindInspector.jsx";
 import { service } from "../services/api.js";
+import EmailAlertSettings from "../../notifications/EmailAlertSettings.jsx";
 
-export default function ClientWorkspace({ user, logout, api = service }) {
+export default function ClientWorkspace({
+  user,
+  logout,
+  api = service,
+  alerts,
+}) {
   const [view, setView] = useState(
       new URLSearchParams(location.search).has("inspector")
         ? "browse"
@@ -79,6 +85,12 @@ export default function ClientWorkspace({ user, logout, api = service }) {
         >
           <Plus size={19} /> Book an inspection
         </button>
+        <button
+          className={view === "alerts" ? "selected" : ""}
+          onClick={() => setView("alerts")}
+        >
+          <Bell size={19} /> Email alerts
+        </button>
         <div className="bk-sidebar-bottom">
           <div className="bk-avatar">{user.name?.slice(0, 1)}</div>
           <strong>{user.name}</strong>
@@ -103,7 +115,9 @@ export default function ClientWorkspace({ user, logout, api = service }) {
               ? "New inspection"
               : view === "browse"
                 ? "Explore inspectors"
-                : "Overview"}
+                : view === "alerts"
+                  ? "Email alerts"
+                  : "Overview"}
           </span>
           <span>{user.name}</span>
           <button
@@ -127,12 +141,16 @@ export default function ClientWorkspace({ user, logout, api = service }) {
                 ? "Your next inspection."
                 : view === "browse"
                   ? "Find the right inspector for you."
-                  : `Welcome back, ${user.name?.split(" ")[0] || "there"}.`}
+                  : view === "alerts"
+                    ? "Choose your emails."
+                    : `Welcome back, ${user.name?.split(" ")[0] || "there"}.`}
             </h1>
             <p>
               {view === "find"
                 ? "A thoughtful match. A confident next step."
-                : "Find your inspector. Follow your booking. Keep the details together."}
+                : view === "alerts"
+                  ? "Decide which updates NiDel sends to your inbox."
+                  : "Find your inspector. Follow your booking. Keep the details together."}
             </p>
           </div>
           {view === "overview" && (
@@ -142,7 +160,12 @@ export default function ClientWorkspace({ user, logout, api = service }) {
           )}
         </section>
         <ErrorNotice error={error} />
-        {view === "browse" ? (
+        {view === "alerts" ? (
+          <section className="bk-panel">
+            <h2>Email alerts</h2>
+            <EmailAlertSettings role="client" email={user.email} api={alerts} />
+          </section>
+        ) : view === "browse" ? (
           <InspectorDirectory
             api={api}
             onBook={bookWith}

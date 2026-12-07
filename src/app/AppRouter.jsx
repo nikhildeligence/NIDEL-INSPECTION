@@ -14,6 +14,7 @@ import InspectionDetailsPage from "../features/bookings/pages/InspectionDetailsP
 import ClientInspectionPage from "../features/bookings/pages/ClientInspectionPage.jsx";
 import InspectorProfile from "../features/inspector-profile/InspectorProfile.jsx";
 import InspectorWorkspace from "../features/inspector-workspace/InspectorWorkspace.jsx";
+import AlertsPage from "../features/notifications/AlertsPage.jsx";
 import { api, watchAccount } from "../lib/supabase.js";
 
 const BookingPreview = import.meta.env.DEV
@@ -40,6 +41,28 @@ const CaptureRoute = lazy(() =>
     default: m.CaptureRoute,
   })),
 );
+// The button in an alert email opens one inspection. Someone who has to log in
+// first is taken back to that inspection afterwards (same browser tab).
+const RETURN_KEY = "nidel.returnTo";
+const returnable = (p) =>
+  /^\/(client|inspector)\/inspections\/[0-9a-f-]{36}$/i.test(p);
+function rememberReturn(p) {
+  try {
+    if (returnable(p)) sessionStorage.setItem(RETURN_KEY, p);
+  } catch {
+    // Storage blocked (private mode): the person lands on their workspace.
+  }
+}
+function takeReturn(user) {
+  try {
+    const p = sessionStorage.getItem(RETURN_KEY) || "";
+    sessionStorage.removeItem(RETURN_KEY);
+    return returnable(p) && p.startsWith("/" + user.role + "/") ? p : "";
+  } catch {
+    return "";
+  }
+}
+
 // Where an address must send the person instead, or "" to stay: signed-out
 // visitors go to login, and each role goes to its own workspace.
 function redirectFor(path, user, failure, bookingQuery) {
@@ -123,8 +146,10 @@ export function AppRouter({ Home }) {
       ? ""
       : redirectFor(path, user, failure, bookingQuery);
   useEffect(() => {
-    if (redirect) navigate(redirect, true);
-  }, [redirect]);
+    if (!redirect) return;
+    if (redirect.startsWith("/login")) rememberReturn(path);
+    navigate(redirect, true);
+  }, [redirect, path]);
   useEffect(() => {
     if (path !== "/")
       document.title =
@@ -132,15 +157,18 @@ export function AppRouter({ Home }) {
           ? "Create your account"
           : path === "/login"
             ? "Welcome back"
-            : "Your workspace") + " | NIDEL INSPECT";
+            : path === "/alerts"
+              ? "Email alerts"
+              : "Your workspace") + " | NIDEL INSPECT";
   }, [path]);
   // After successful authentication, inspectors start at profile setup and clients at their dashboard.
   const authenticated = (u) => {
     setUser(u);
     navigate(
-      u.role === "inspector"
-        ? "/inspector/start"
-        : "/dashboard/client" + bookingQuery,
+      takeReturn(u) ||
+        (u.role === "inspector"
+          ? "/inspector/start"
+          : "/dashboard/client" + bookingQuery),
       true,
     );
   };
@@ -166,6 +194,8 @@ export function AppRouter({ Home }) {
     );
   if (/^\/inspectors\/[0-9a-f-]{36}$/i.test(path))
     return <PublicInspector id={path.split("/")[2]} />;
+  // The "turn off" link in alert emails: no login needed.
+  if (path === "/alerts") return <AlertsPage />;
   if (import.meta.env.DEV && path === "/dev/inspector-profile")
     return (
       <InspectorProfile

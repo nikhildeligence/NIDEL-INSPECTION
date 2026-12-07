@@ -2,7 +2,7 @@
 LOGIN AND SIGN-UP PAGE: one form serves both. Data flow: form -> api() in
 src/lib/supabase.js -> account-service.js -> Supabase. Styles: auth.css.
 */
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   House,
   Check,
@@ -23,7 +23,14 @@ export default function AccountPage({ signup, authenticated, navigate }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [password, setPassword] = useState(""),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    [intro, setIntro] = useState(true);
+  // The form fields rise in one after another only when the page opens
+  // (styles: PAGE MOTION in auth.css). Fields that appear later show at once.
+  useEffect(() => {
+    const done = setTimeout(() => setIntro(false), 1600);
+    return () => clearTimeout(done);
+  }, []);
   // Prevent browser form reload, compare signup passwords, then call the account service.
   // No session after signup means email confirmation is needed; finally clears the busy state.
   async function submit(e) {
@@ -102,7 +109,7 @@ export default function AccountPage({ signup, authenticated, navigate }) {
           RESIDENTIAL & COMMERCIAL · MADE FOR CANADA
         </span>
       </aside>
-      <section className="account-main">
+      <section className={"account-main" + (intro ? " is-intro" : "")}>
         <header>
           <a href="/">Back to home</a>
           <span>

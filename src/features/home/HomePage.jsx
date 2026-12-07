@@ -5,7 +5,7 @@ useState remembers values; its setter asks React to redraw the screen.
 useEffect runs work after rendering; useRef holds an element or persistent value.
 Read src/app/AppRouter.jsx next for pages, signup, login and dashboards.
 */
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import {
   Check,
   Plus,
@@ -171,6 +171,24 @@ function HouseScene({ active, onSelect }) {
           <path d="M92 332v51" stroke="#86936c" strokeWidth="7" />
           <ellipse cx="92" cy="310" rx="24" ry="40" fill="#9eb485" />
         </g>
+        {/* Outline that draws the house on first load, then fades away (styles: HOMEPAGE MOTION). */}
+        <g className="house-draw" aria-hidden="true">
+          <path pathLength="1" d="m40 380 282-139 302 142-280 133Z" />
+          <path
+            pathLength="1"
+            d="M135 258 321 166l188 90v121l-185 91-189-91Z"
+          />
+          <path pathLength="1" d="M324 253v215" />
+          <path pathLength="1" d="M117 263 228 116l204 94-108 145Z" />
+          <path pathLength="1" d="m228 116 200 94 104 51-105-146Z" />
+          <path pathLength="1" d="m383 156 22-11 23 11v52l-23 11-22-11Z" />
+          <path pathLength="1" d="m164 301 49 23v63l-49-24Z" />
+          <path pathLength="1" d="m251 343 45 22v69l-45-22Z" />
+          <path pathLength="1" d="m355 350 58-29v62l-58 29Z" />
+          <path pathLength="1" d="m444 307 38-19v62l-38 19Z" />
+          <ellipse pathLength="1" cx="555" cy="330" rx="34" ry="60" />
+          <ellipse pathLength="1" cx="92" cy="310" rx="24" ry="40" />
+        </g>
         <path
           className="scan"
           d="M116 279 325 377 530 276"
@@ -183,7 +201,8 @@ function HouseScene({ active, onSelect }) {
       {[
         { x: 49, y: 37, label: "Roof", id: 0 },
         { x: 66, y: 65, label: "Exterior", id: 1 },
-        { x: 39, y: 77, label: "Foundation", id: 2 },
+        // Foundation sits on the right wall's base, clear of the details card.
+        { x: 60, y: 75, label: "Foundation", id: 2 },
       ].map((p) => (
         <button
           key={p.id}
@@ -219,6 +238,58 @@ const details = [
     status: "From observation to understanding",
   },
 ];
+// Gentle motion (styles: HOMEPAGE MOTION in global.css). Sections marked
+// data-reveal fade up once as they scroll into view, the header turns frosted
+// after the first scroll, and the house intro plays once. People who ask their
+// device for less motion see everything straight away, without animation.
+function useHomeMotion(root) {
+  const [scrolled, setScrolled] = useState(false),
+    [intro, setIntro] = useState(true);
+  // Runs before the first paint, so nothing flashes before it is hidden.
+  useLayoutEffect(() => {
+    // A "stagger" group shows its children one by one, each as it comes into view.
+    const items = [
+      ...(root.current?.querySelectorAll("[data-reveal]") || []),
+    ].flatMap((el) =>
+      el.dataset.reveal === "stagger" ? [...el.children] : [el],
+    );
+    const show = (el) => el.setAttribute("data-shown", "");
+    const calm = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (calm || !("IntersectionObserver" in window)) {
+      items.forEach(show);
+      return;
+    }
+    document.documentElement.classList.add("home-motion");
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          if (entry.isIntersecting || entry.boundingClientRect.top < 0) {
+            show(entry.target);
+            watcher.unobserve(entry.target);
+          }
+      },
+      { rootMargin: "0px 0px -10% 0px" },
+    );
+    items.forEach((el) => watcher.observe(el));
+    return () => {
+      watcher.disconnect();
+      document.documentElement.classList.remove("home-motion");
+    };
+  }, [root]);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    const done = setTimeout(() => setIntro(false), 2400);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      clearTimeout(done);
+    };
+  }, []);
+  return { scrolled, intro };
+}
 // Homepage state controls the selected hotspot, dialog, mobile menu and demo slide.
 function App() {
   const [active, setActive] = useState(0),
@@ -226,7 +297,9 @@ function App() {
     [menu, setMenu] = useState(false),
     [step, setStep] = useState(0);
   // Keep a reference to the native dialog so the effect can open or close it.
-  const dialog = useRef(null);
+  const dialog = useRef(null),
+    page = useRef(null);
+  const { scrolled, intro } = useHomeMotion(page);
   useEffect(() => {
     if (modal) {
       dialog.current?.showModal();
@@ -245,7 +318,7 @@ function App() {
   };
   return (
     <>
-      <header className="site-header">
+      <header className={"site-header" + (scrolled ? " is-scrolled" : "")}>
         <div className="shell flex items-center justify-between">
           <Logo />
           <nav className="desktop-nav" aria-label="Main navigation">
@@ -288,15 +361,17 @@ function App() {
           </nav>
         )}
       </header>
-      <main>
+      <main ref={page}>
         <section className="hero shell">
           <div className="hero-copy">
             <div className="eyebrow">
               <span className="little-line" /> A BETTER WAY TO INSPECT
             </div>
             <h1>
-              Every detail.
-              <br />A clearer <span className="serif">picture.</span>
+              <span className="hero-line">Every detail.</span>{" "}
+              <span className="hero-line">
+                A clearer <span className="serif">picture.</span>
+              </span>
             </h1>
             <p className="hero-description">
               Less paperwork. More perspective.
@@ -323,7 +398,7 @@ function App() {
               peace of mind.
             </div>
           </div>
-          <div className="hero-art">
+          <div className={"hero-art" + (intro ? " is-intro" : "")}>
             <div className="art-grid" />
             <div className="art-caption">
               <ScanLine size={17} />
@@ -359,7 +434,7 @@ function App() {
             </div>
           </div>
         </section>
-        <div className="principles">
+        <div className="principles" data-reveal="strip">
           <div className="shell flex flex-wrap items-center justify-between gap-6">
             <span>Good inspections start with a clear view.</span>
             <div>
@@ -375,7 +450,7 @@ function App() {
         </div>
         {/* Introductory platform information. */}
         <section id="approach" className="approach shell">
-          <div>
+          <div data-reveal="up">
             <div className="eyebrow">LESS FRICTION. MORE FOCUS.</div>
             <h2>
               Built for the work.
@@ -383,7 +458,7 @@ function App() {
               <span className="serif">And the people behind it.</span>
             </h2>
           </div>
-          <div className="approach-right">
+          <div className="approach-right" data-reveal="up">
             <p>
               An inspection is more than a checklist. It’s understanding a
               property, noticing what matters, and helping someone make an
@@ -397,14 +472,14 @@ function App() {
         </section>
         {/* Marketing overview of the planned workflow; these cards do not implement bookings or reports. */}
         <section id="workflow" className="workflow shell">
-          <div className="section-top">
+          <div className="section-top" data-reveal="up">
             <div>
               <div className="eyebrow">FROM FIRST LOOK TO FINAL REPORT</div>
               <h2>A simpler way forward.</h2>
             </div>
             <span className="muted-label">The Nidel workflow</span>
           </div>
-          <div className="workflow-grid">
+          <div className="workflow-grid" data-reveal="stagger">
             {[
               {
                 icon: CalendarDays,
@@ -458,7 +533,7 @@ function App() {
         </section>
         {/* Audience section for residential and commercial users. */}
         <section id="built-for" className="audience shell">
-          <div className="audience-title">
+          <div className="audience-title" data-reveal="up">
             <div className="eyebrow">DIFFERENT PROPERTIES. SAME CARE.</div>
             <h2>
               From front doors
@@ -469,7 +544,7 @@ function App() {
               A considered approach to residential and commercial inspections.
             </p>
           </div>
-          <div className="audience-options">
+          <div className="audience-options" data-reveal="stagger">
             <article>
               <House size={27} strokeWidth={1.4} />
               <div>
@@ -494,7 +569,7 @@ function App() {
             </article>
           </div>
         </section>
-        <section className="closing shell">
+        <section className="closing shell" data-reveal="up">
           <span className="eyebrow">A FRESH PERSPECTIVE STARTS HERE</span>
           <h2>
             Less to manage.

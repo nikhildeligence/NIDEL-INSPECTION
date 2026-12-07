@@ -1,8 +1,8 @@
 // Run after: npm install --prefix .local-data/booking-test --no-save @electric-sql/pglite
 // Email alerts (supabase/06-email-alerts.sql): each Messages & activity line becomes alerts for the
 // right people, settings and the "turn off" link are respected, messages are grouped, a booking step
-// never fails because of an alert, waiting alerts are handed to n8n with the secret, n8n reports
-// back, and reminders go out at 10 a.m. the day before.
+// never fails because of an alert, alerts are sent with Resend once set up, Resend's answers mark
+// them sent / tried again / failed, and reminders go out at 10 a.m. the day before.
 import { PGlite } from "../../.local-data/booking-test/node_modules/@electric-sql/pglite/dist/index.js";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -359,137 +359,258 @@ test("email alerts: cancellations and declines carry the reason", async () => {
   }
 });
 
-test("email alerts: handed to n8n with the secret, results, retries, reminders", async () => {
+test("email alerts: setup, sent with Resend, answers, retries, test email, reminders", async () => {
   const db = await setup();
   try {
-    const waiting = async () =>
+    const alerts = async () =>
       (
         await db.query(
-          "select id,status,attempts,last_error,provider_id from email_alerts order by created_at",
+          "select id,kind,status,attempts,last_error,provider_id,send_request_id from email_alerts order by created_at",
         )
       ).rows;
-    // Not set up yet (no Vault, no pg_net): the alert waits.
+    const sent = async () =>
+      (await db.query("select * from net.sent order by id")).rows;
+    const retry = async () =>
+      (await db.query("select retry_email_alerts() n")).rows[0].n;
+    const answer = (request, code, content) =>
+      db.query(
+        "insert into net._http_response(id,status_code,content) values($1,$2,$3)",
+        [request, code, content],
+      );
+    const setupEmails = (overrides = {}) =>
+      db.query("select setup_email_alerts($1,$2,$3,$4) s", [
+        overrides.site ?? "https://nidel-phi.vercel.app/",
+        overrides.from ?? "NiDel Inspect <onboarding@resend.dev>",
+        overrides.address ?? "100 King St W, Toronto, ON M5X 1A9",
+        overrides.contact ?? "hello@nidel.app",
+      ]);
+
+    // Not set up yet (no pg_net, no key, no details): the alert waits and says what is missing.
     await db.query(
       "insert into inspection_events(request_id,actor_id,action,note) values($1,$2,'requested','')",
       [id, client],
     );
-    let [a] = await waiting();
+    let [a] = await alerts();
     assert.equal(a.status, "waiting");
     assert.equal(a.attempts, 0);
-    assert.equal(
-      (await db.query("select retry_email_alerts() n")).rows[0].n,
-      0,
+    assert.match(a.last_error, /pg_net.*Resend key.*email details/);
+    assert.equal(await retry(), 0);
+
+    // The details are checked before they are saved.
+    await assert.rejects(
+      () => setupEmails({ site: "nidel-phi.vercel.app" }),
+      /site_url/,
+    );
+    await assert.rejects(
+      () => setupEmails({ address: "Your business mailing address" }),
+      /mailing_address/,
+    );
+    await assert.rejects(
+      () => setupEmails({ contact: "hello" }),
+      /contact_email/,
+    );
+    await assert.rejects(
+      () => setupEmails({ from: "NiDel Inspect" }),
+      /from_address/,
     );
 
-    // Stand-ins for Supabase Vault and pg_net.
-    await db.exec(`create schema vault; create table vault.decrypted_secrets(name text, decrypted_secret text);
- insert into vault.decrypted_secrets values('nidel_alerts_url','https://n8n.example.com/webhook/nidel-alerts'),('nidel_alerts_secret','s3cret');
- create schema net; create table net.sent(url text, body jsonb, headers jsonb, timeout_milliseconds int);
+    // Stand-ins for pg_net (requests and Resend's answers) and Supabase Vault.
+    await db.exec(`create schema net;
+ create table net.sent(id bigint generated always as identity, url text, body jsonb, headers jsonb, timeout_milliseconds int);
  create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
-   returns bigint language sql as $$insert into net.sent values(url,body,headers,timeout_milliseconds); select 1::bigint$$;`);
-    // The timer hands waiting alerts over...
-    assert.equal(
-      (await db.query("select retry_email_alerts() n")).rows[0].n,
-      1,
+   returns bigint language sql as $$insert into net.sent(url,body,headers,timeout_milliseconds) values(url,body,headers,timeout_milliseconds) returning id$$;
+ create table net._http_response(id bigint, status_code int, content text, error_msg text, created timestamptz default now());
+ create schema vault; create table vault.decrypted_secrets(name text, decrypted_secret text);`);
+    assert.match(
+      (await setupEmails()).rows[0].s,
+      /^Saved\. Still missing: the Resend key in Vault \(name: nidel_resend_key\)$/,
     );
-    const sent = (await db.query("select * from net.sent")).rows;
-    assert.equal(sent.length, 1);
-    assert.equal(sent[0].url, "https://n8n.example.com/webhook/nidel-alerts");
-    assert.equal(sent[0].headers["x-nidel-alerts-secret"], "s3cret");
-    assert.equal(sent[0].body.id, a.id);
-    assert.equal(sent[0].body.to, "alex@example.com");
-    assert.equal(sent[0].body.kind, "request_new");
-    assert.equal(sent[0].body.data.name, "Alex");
-    [a] = await waiting();
-    assert.equal(a.attempts, 1);
-    // ...but not again before its next try.
-    assert.equal(
-      (await db.query("select retry_email_alerts() n")).rows[0].n,
-      0,
-    );
-    // New alerts are handed over straight away.
+    assert.deepEqual(await sent(), []);
     await db.query(
-      "insert into inspection_events(request_id,actor_id,action,note) values($1,$2,'message','Hi')",
+      "insert into vault.decrypted_secrets values('nidel_resend_key','re_test_123')",
+    );
+    // With the key in Vault, setup sends what was waiting.
+    assert.match((await setupEmails()).rows[0].s, /^Saved\. Emails are on\./);
+    let calls = await sent();
+    assert.equal(calls.length, 1);
+    const [call] = calls;
+    assert.equal(call.url, "https://api.resend.com/emails");
+    assert.equal(call.headers.Authorization, "Bearer re_test_123");
+    assert.equal(call.headers["Idempotency-Key"], "nidel-alert/" + a.id);
+    assert.ok(call.headers["User-Agent"]);
+    assert.equal(call.body.from, "NiDel Inspect <onboarding@resend.dev>");
+    assert.deepEqual(call.body.to, ["alex@example.com"]);
+    assert.equal(
+      call.body.subject,
+      "New inspection request: 48 Maple Crescent",
+    );
+    assert.match(call.body.html, /Hi Alex,/);
+    assert.match(call.body.html, /Tue, Dec 15, 2026, 10:00 a\.m\./);
+    assert.match(
+      call.body.text,
+      new RegExp(
+        "Review the request: https://nidel-phi\\.vercel\\.app/inspector/inspections/" +
+          id,
+      ),
+    );
+    assert.match(
+      call.body.text,
+      /100 King St W, Toronto, ON M5X 1A9 · hello@nidel\.app$/,
+    );
+    assert.match(
+      call.body.headers["List-Unsubscribe"],
+      /^<https:\/\/nidel-phi\.vercel\.app\/alerts\?t=[0-9a-f-]{36}&g=bookings>$/,
+    );
+    [a] = await alerts();
+    assert.equal(a.attempts, 1);
+    assert.equal(Number(a.send_request_id), Number(call.id));
+
+    // Waiting for Resend's answer: not sent again.
+    assert.equal(await retry(), 0);
+    assert.equal((await sent()).length, 1);
+    // Resend accepted it.
+    await answer(call.id, 200, '{"id":"email_1"}');
+    await retry();
+    [a] = await alerts();
+    assert.equal(a.status, "sent");
+    assert.equal(a.provider_id, "email_1");
+    assert.equal(a.last_error, null);
+
+    // New alerts go out straight away. A busy or broken Resend: tried again later,
+    // with the same Idempotency-Key, so it is never sent twice.
+    await db.query(
+      "insert into inspection_events(request_id,actor_id,action,note) values($1,$2,'message','Hi <b>there</b>')",
       [id, client],
     );
-    assert.equal(
-      (await db.query("select count(*)::int n from net.sent")).rows[0].n,
-      2,
+    calls = await sent();
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].body.subject, "New message from Jamie Chen");
+    assert.doesNotMatch(
+      JSON.stringify(calls[1].body),
+      /there<\/b>/,
+      "message text is never emailed",
     );
-
-    // n8n reports back, with the secret in its header.
-    const report = async (secret, ...args) => {
-      await db.exec("reset role");
-      await db.query("select set_config('request.headers',$1,false)", [
-        JSON.stringify(secret ? { "x-nidel-alerts-secret": secret } : {}),
-      ]);
-      await db.exec("set role anon");
-      try {
-        return (
-          await db.query("select email_alert_result($1,$2,$3,$4,$5) s", args)
-        ).rows[0].s;
-      } finally {
-        await db.exec("reset role");
-      }
-    };
-    await assert.rejects(
-      () => report("wrong", a.id, true, "re_1", null, false),
-      /Not allowed/,
+    await answer(
+      calls[1].id,
+      500,
+      '{"statusCode":500,"message":"Internal error","name":"internal_server_error"}',
     );
-    await assert.rejects(
-      () => report(null, a.id, true, "re_1", null, false),
-      /Not allowed/,
-    );
-    assert.equal(
-      await report("s3cret", a.id, true, "re_1", null, false),
-      "sent",
-    );
-    [a] = await waiting();
-    assert.equal(a.status, "sent");
-    assert.equal(a.provider_id, "re_1");
-    // A failure waits for a retry; a permanent one is marked failed.
-    let [, b] = await waiting();
-    assert.equal(
-      await report("s3cret", b.id, false, null, "Resend 500", false),
-      "will retry",
-    );
-    [, b] = await waiting();
+    await retry();
+    let [, b] = await alerts();
     assert.equal(b.status, "waiting");
-    assert.equal(b.last_error, "Resend 500");
-    assert.equal(
-      await report("s3cret", b.id, false, null, "Invalid address", true),
-      "failed",
+    assert.equal(b.last_error, "Resend 500: Internal error");
+    assert.equal(b.send_request_id, null);
+    assert.equal((await sent()).length, 2, "not before its next try");
+    await db.query(
+      "update email_alerts set next_try_at=now()-interval '1 second' where id=$1",
+      [b.id],
     );
-    [, b] = await waiting();
+    assert.equal(await retry(), 1);
+    calls = await sent();
+    assert.equal(calls.length, 3);
+    assert.equal(calls[2].headers["Idempotency-Key"], "nidel-alert/" + b.id);
+    // A problem with the email itself (here: Resend's test address, someone else's inbox) is final.
+    await answer(
+      calls[2].id,
+      403,
+      '{"statusCode":403,"message":"You can only send testing emails to your own email address (you@example.com).","name":"validation_error"}',
+    );
+    await retry();
+    [, b] = await alerts();
     assert.equal(b.status, "failed");
-    // Other people can't call the timers or hand alerts over.
-    await db.exec("set role anon");
-    await assert.rejects(
-      () => db.query("select retry_email_alerts()"),
-      /permission denied/,
-    );
-    await assert.rejects(
-      () => db.query("select send_email_alert($1)", [a.id]),
-      /permission denied/,
-    );
-    await db.exec("reset role");
+    assert.match(b.last_error, /^Resend 403: You can only send testing emails/);
 
-    // After 5 tries the timer gives up.
+    // No answer at all for 15 minutes: tried again.
     await db.query(
       "insert into inspection_events(request_id,actor_id,action,note) values($1,$2,'information_ask','Floor plan?')",
       [id, inspector],
     );
     await db.query(
+      "update email_alerts set send_started_at=now()-interval '20 minutes' where kind='details_needed'",
+    );
+    await db.query("select check_email_alerts()");
+    let c = (await alerts()).find((x) => x.kind === "details_needed");
+    assert.equal(c.send_request_id, null);
+    assert.equal(c.last_error, "No answer from Resend");
+    // After 5 tries the timer gives up.
+    await db.query(
       "update email_alerts set attempts=5,next_try_at=now()-interval '1 minute' where kind='details_needed'",
     );
-    await db.query("select retry_email_alerts()");
+    await retry();
+    c = (await alerts()).find((x) => x.kind === "details_needed");
+    assert.equal(c.status, "failed");
+
+    // An address Resend can't use is marked failed without sending.
+    await db.query("update auth.users set email='not-an-email' where id=$1", [
+      inspector,
+    ]);
+    await db.query(
+      "insert into inspection_events(request_id,actor_id,action,note) values($1,$2,'client_done','')",
+      [id, client],
+    );
+    c = (await alerts()).find((x) => x.kind === "all_done");
+    assert.equal(c.status, "failed");
+    assert.equal(c.last_error, "Not a valid email address");
+    await db.query(
+      "update auth.users set email='alex@example.com' where id=$1",
+      [inspector],
+    );
+
+    // Test email (setup step 5): any kind, marked as a test.
+    const before = (await sent()).length;
+    assert.match(
+      (
+        await db.query(
+          "select send_test_email('me@example.com','report_ready') s",
+        )
+      ).rows[0].s,
+      /^Handed to Resend\. Check the inbox of me@example\.com/,
+    );
+    calls = await sent();
+    assert.equal(calls.length, before + 1);
+    assert.equal(
+      calls.at(-1).body.subject,
+      "Test: Your basic inspection report is ready",
+    );
+    assert.deepEqual(calls.at(-1).body.to, ["me@example.com"]);
+    await assert.rejects(
+      () => db.query("select send_test_email('me@example.com','hello')"),
+      /Unknown sample/,
+    );
+    await assert.rejects(
+      () => db.query("select send_test_email('me')"),
+      /full email address/,
+    );
+    // Real alerts still need an inspection and a person.
+    await assert.rejects(
+      () =>
+        db.query(
+          "insert into email_alerts(kind,alert_group,email,payload) values('message','messages','x@example.com','{}')",
+        ),
+      /email_alerts_real_or_test/,
+    );
+
+    // Nobody else can set up, send, read the key or call the timers.
+    await db.exec("set role anon");
+    for (const sql of [
+      "select retry_email_alerts()",
+      "select check_email_alerts()",
+      "select send_email_alert('" + a.id + "')",
+      "select setup_email_alerts('https://a.b','a@b.co','1 Main St','a@b.co')",
+      "select send_test_email('a@b.co')",
+      "select email_alert_secret('nidel_resend_key')",
+      "select * from email_alert_config",
+    ])
+      await assert.rejects(() => db.query(sql), /permission denied/, sql);
+    await db.exec("reset role");
+    // The old n8n report-back is gone.
     assert.equal(
       (
         await db.query(
-          "select status from email_alerts where kind='details_needed'",
+          "select to_regprocedure('public.email_alert_result(uuid,boolean,text,text,boolean)') f",
         )
-      ).rows[0].status,
-      "failed",
+      ).rows[0].f,
+      null,
     );
 
     // Reminders: 10 a.m. the day before, in the inspection's time zone, once.

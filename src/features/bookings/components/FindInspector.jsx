@@ -364,7 +364,7 @@ export default function FindInspector({
                     <p>{m.profile.company}</p>
                   </div>
                 </div>
-                <p>
+                <p className="bk-location">
                   <MapPin size={15} /> {m.profile.city}, {m.profile.province}
                 </p>
                 <ul>

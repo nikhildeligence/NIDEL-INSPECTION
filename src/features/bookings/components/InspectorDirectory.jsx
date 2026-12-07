@@ -104,7 +104,7 @@ export default function InspectorDirectory({ api, onBook, onMatch }) {
                   <p>{p.company || "Independent inspector"}</p>
                 </div>
               </div>
-              <p>
+              <p className="bk-location">
                 <MapPin size={15} /> {p.city}, {p.province}
               </p>
               <p className="bk-directory-bio">

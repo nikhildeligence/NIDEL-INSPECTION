@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   badgeFor,
+  eventName,
   inFilter,
   progressSteps,
   reviewStage,
@@ -130,4 +131,55 @@ test("after the report: review stage, badges and the inspector's filters", () =>
 test("a new proposal on a confirmed booking keeps it confirmed", () => {
   const v = view({ status: "proposed", prior_status: "confirmed" });
   assert.deepEqual(v.done, [true, true, false, false, false]);
+});
+
+test("proposals: who is waiting, progress note and the inspector's filter", () => {
+  const people = { client_id: "c", inspector_id: "i" };
+  // The inspector sent a time & fee: the client has to answer.
+  const fromInspector = {
+    ...people,
+    status: "proposed",
+    proposed_by: "i",
+    prior_status: "requested",
+  };
+  assert.deepEqual(badgeFor(fromInspector, "i"), {
+    key: "proposed",
+    label: "Waiting for client",
+  });
+  assert.deepEqual(badgeFor(fromInspector, "c"), {
+    key: "proposed",
+    label: "Proposal to review",
+  });
+  assert.equal(view(fromInspector).notes[1], "Review the proposal");
+  assert.equal(inFilter(fromInspector, "waiting"), true);
+
+  // The client asked for a new time on a confirmed booking.
+  const fromClient = {
+    ...people,
+    status: "proposed",
+    proposed_by: "c",
+    prior_status: "confirmed",
+  };
+  assert.equal(badgeFor(fromClient, "c").label, "Waiting for inspector");
+  assert.equal(badgeFor(fromClient, "i").label, "Proposal to review");
+  assert.equal(inFilter(fromClient, "waiting"), false);
+  assert.match(view(fromClient).notes[1], /Dec 1, 2026/);
+
+  // A new request still waits for the inspector.
+  assert.equal(
+    view({ ...people, status: "requested" }).notes[1],
+    "Waiting for the inspector",
+  );
+});
+
+test("activity names read as plain words", () => {
+  assert.equal(eventName("approve"), "accepted the proposal");
+  assert.equal(eventName("propose"), "proposed a time & fee");
+  assert.equal(eventName("start"), "started the inspection");
+  assert.equal(eventName("reject_proposal"), "declined the proposal");
+  assert.equal(eventName("information_ask"), "asked for more details");
+  assert.equal(eventName("client_done"), "everything is OK");
+  // Names that already read well stay as they are.
+  assert.equal(eventName("message"), "message");
+  assert.equal(eventName("report_delivered"), "report delivered");
 });

@@ -174,7 +174,10 @@ export function RequestSupportingData({
               <div>
                 <strong>{f.label}</strong>
                 <small>
-                  {f.file_name} · {(f.size_bytes / 1024 / 1024).toFixed(1)} MB
+                  {f.file_name} ·{" "}
+                  {f.size_bytes < 1048576
+                    ? `${Math.max(1, Math.round(f.size_bytes / 1024))} KB`
+                    : `${(f.size_bytes / 1048576).toFixed(1)} MB`}
                 </small>
               </div>
               <button

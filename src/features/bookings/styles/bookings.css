@@ -355,6 +355,15 @@
   font-size: 13px;
   color: #617158;
 }
+/* Location line on inspector cards: the pin sits beside the city. */
+.bk-location {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bk-location svg {
+  flex: none;
+}
 .bk-tags {
   display: flex;
   flex-wrap: wrap;

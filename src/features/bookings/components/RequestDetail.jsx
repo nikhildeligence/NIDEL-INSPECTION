@@ -21,6 +21,7 @@ import {
 import {
   allowedActions,
   badgeFor,
+  eventName,
   formatTime,
   money,
   requestTimes,
@@ -51,11 +52,6 @@ const labels = {
   delete_report: "Delete report",
   client_done: "Everything is OK",
   question: "Ask your inspector",
-};
-// Activity names that read better than the action's own name.
-const EVENT_NAMES = {
-  client_done: "everything is OK",
-  question: "question about the report",
 };
 // The plan popup loads only when an inspector clicks Generate report on a phone or tablet.
 const ReportPlanDialog = lazy(
@@ -422,9 +418,7 @@ export default function RequestDetail({
                       : event.actor_id === r.inspector_id
                         ? r.inspector_name
                         : r.client_name}{" "}
-                    ·{" "}
-                    {EVENT_NAMES[event.action] ||
-                      event.action.replaceAll("_", " ")}
+                    · {eventName(event.action)}
                   </strong>
                   <small>{formatTime(event.created_at, r.timezone)}</small>
                   {event.note && <p>{event.note}</p>}

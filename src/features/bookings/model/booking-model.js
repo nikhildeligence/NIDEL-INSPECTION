@@ -310,11 +310,18 @@ export function badgeFor(r, userId) {
       key: "completed",
       label: inspector ? "Waiting for client" : STATUS.completed,
     };
+  // A proposal the person sent themselves waits for the other person.
+  if (r.status === "proposed" && r.proposed_by === userId)
+    return {
+      key: "proposed",
+      label: inspector ? "Waiting for client" : "Waiting for inspector",
+    };
   return { key: r.status, label: STATUS[r.status] || r.status };
 }
 
 // Filters above the list of inspections. Inspectors also see where each
-// delivered report stands with the client.
+// delivered report stands with the client. "Waiting for client" also lists
+// the inspector's own proposals that the client has not answered yet.
 export const INBOX_FILTERS = {
   client: [
     ["all", "All"],
@@ -335,10 +342,35 @@ export function inFilter(r, filter) {
     return !["cancelled", "declined", "completed"].includes(r.status);
   if (filter === "reports") return r.status === "completed";
   if (filter === "questions") return stage === "question";
-  if (filter === "waiting") return stage === "review";
+  if (filter === "waiting")
+    return (
+      stage === "review" ||
+      (r.status === "proposed" && r.proposed_by === r.inspector_id)
+    );
   if (filter === "all_done") return stage === "all_done";
   return true;
 }
+
+// Names shown in Messages & activity ("Jamie Chen · accepted the proposal").
+// Actions without a name here show their own name ("report delivered").
+const EVENT_NAMES = {
+  requested: "sent the request",
+  propose: "proposed a time & fee",
+  approve: "accepted the proposal",
+  reject_proposal: "declined the proposal",
+  withdraw_proposal: "withdrew the proposal",
+  decline: "declined the request",
+  cancel: "cancelled the inspection",
+  start: "started the inspection",
+  file_added: "added a file",
+  information_ask: "asked for more details",
+  information_reply: "replied with details",
+  information_resolve: "marked the details as reviewed",
+  question: "question about the report",
+  client_done: "everything is OK",
+};
+export const eventName = (action) =>
+  EVENT_NAMES[action] || String(action || "").replaceAll("_", " ");
 
 // Client progress: Requested → Confirmed → Inspection → Report ready → All done.
 // Returns the steps (label, note, done) and the index of the current one.
@@ -353,7 +385,9 @@ export function progressSteps(r) {
       label: "Confirmed",
       note: confirmed
         ? formatTime(r.starts_at, r.timezone)
-        : "Waiting for the inspector",
+        : r.status === "proposed" && r.proposed_by !== r.client_id
+          ? "Review the proposal"
+          : "Waiting for the inspector",
       done: confirmed,
     },
     {

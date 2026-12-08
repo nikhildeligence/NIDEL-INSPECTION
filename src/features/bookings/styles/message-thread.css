@@ -1,4 +1,50 @@
 /* Chat presentation only; sending and activity records use the existing flow. */
+.bk-assignment .bk-chat-composer {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #e3e9db;
+}
+.bk-assignment .bk-chat-composer label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.bk-assignment .bk-chat-composer textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 96px;
+  resize: vertical;
+  border: 1px solid #cbd6c5;
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: #ffffff;
+  color: #26382e;
+  font: inherit;
+  line-height: 1.6;
+}
+.bk-assignment .bk-chat-composer textarea:focus-visible {
+  outline: 2px solid #526b45;
+  outline-offset: 2px;
+}
+.bk-assignment .bk-chat-composer-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.bk-assignment .bk-chat-composer-actions small,
+.bk-assignment .bk-chat-sent {
+  color: #526b45;
+  font-size: 12px;
+}
+.bk-assignment .bk-chat-composer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 .bk-assignment .bk-conversation-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);

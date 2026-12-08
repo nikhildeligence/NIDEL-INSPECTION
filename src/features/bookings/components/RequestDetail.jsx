@@ -67,6 +67,7 @@ export default function RequestDetail({
   api = service,
 }) {
   const detailRef = useRef(null);
+  const chatInputRef = useRef(null);
   useEffect(() => {
     detailRef.current?.scrollIntoView({ block: "start" });
   }, [r.id]);
@@ -200,12 +201,26 @@ export default function RequestDetail({
   function writeTo(kind = "message") {
     setReportChoice("");
     setDetailTab("activity");
-    setAction(kind);
+    setAction(kind === "message" ? "" : kind);
     setNote("");
     setError("");
-    requestAnimationFrame(() =>
-      document.querySelector(".bk-action-form textarea")?.focus(),
-    );
+    requestAnimationFrame(() => {
+      if (kind === "message") chatInputRef.current?.focus();
+      else
+        detailRef.current?.querySelector(".bk-action-form textarea")?.focus();
+    });
+  }
+  async function sendChatMessage(text) {
+    setBusy(true);
+    try {
+      const next = await api.act(r, "message", text);
+      onChange(next);
+      setActivityRevision((v) => v + 1);
+    } catch (e) {
+      throw new Error(bookingError(e));
+    } finally {
+      setBusy(false);
+    }
   }
   const messageInspector = () => writeTo("message");
   // Client: "Everything is OK" asks to confirm first (with an optional message).
@@ -415,17 +430,19 @@ export default function RequestDetail({
                 <h3>Messages & activity</h3>
                 <p>Chat messages and booking updates, shown separately.</p>
               </div>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setAction("message");
-                  setNote("");
-                }}
-              >
+              <button disabled={busy} onClick={() => writeTo()}>
                 Write a message
               </button>
             </header>
-            <MessageThread events={events} request={r} userId={user.id} />
+            <MessageThread
+              key={r.id}
+              events={events}
+              request={r}
+              userId={user.id}
+              onSend={sendChatMessage}
+              busy={busy}
+              inputRef={chatInputRef}
+            />
           </section>
         </div>
         <aside className="bk-assignment-actions" aria-label="Booking actions">

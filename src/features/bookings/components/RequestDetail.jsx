@@ -22,7 +22,6 @@ import {
 import {
   allowedActions,
   badgeFor,
-  eventName,
   formatTime,
   money,
   requestTimes,
@@ -36,6 +35,7 @@ import { isComputer } from "../../inspection-report/model/device.js";
 import { RequestSupportingData } from "./RequestSupportingData.jsx";
 import { Field, Badge, ErrorNotice } from "./ui.jsx";
 import InspectionProgress from "./InspectionProgress.jsx";
+import MessageThread from "./MessageThread.jsx";
 import RateInspector from "../../reviews/RateInspector.jsx";
 import { service, reportService } from "../services/api.js";
 import { openPage } from "../../../lib/navigation.js";
@@ -413,7 +413,7 @@ export default function RequestDetail({
             <header>
               <div>
                 <h3>Messages & activity</h3>
-                <p>Booking updates and your conversation, newest first.</p>
+                <p>Your conversation and booking updates, in order.</p>
               </div>
               <button
                 disabled={busy}
@@ -425,25 +425,7 @@ export default function RequestDetail({
                 Write a message
               </button>
             </header>
-            {!events.length && (
-              <p className="bk-muted">No conversation updates yet.</p>
-            )}
-            <ol className="bk-history">
-              {[...events].reverse().map((event) => (
-                <li key={event.id}>
-                  <strong>
-                    {event.actor_id === user.id
-                      ? "You"
-                      : event.actor_id === r.inspector_id
-                        ? r.inspector_name
-                        : r.client_name}{" "}
-                    · {eventName(event.action)}
-                  </strong>
-                  <small>{formatTime(event.created_at, r.timezone)}</small>
-                  {event.note && <p>{event.note}</p>}
-                </li>
-              ))}
-            </ol>
+            <MessageThread events={events} request={r} userId={user.id} />
           </section>
         </div>
         <aside className="bk-assignment-actions" aria-label="Booking actions">

@@ -7,7 +7,6 @@ import {
   House,
   LayoutDashboard,
   Settings,
-  LogOut,
   CalendarDays,
   FileText,
   ShieldCheck,
@@ -23,6 +22,7 @@ import {
   LockKeyhole,
   Leaf,
   CircleHelp,
+  Star,
 } from "lucide-react";
 import {
   inspectorService,
@@ -37,6 +37,16 @@ import {
   ZONES,
 } from "../inspector-profile/inspector-model.js";
 import { supabase } from "../../lib/supabase.js";
+import TopMenus from "../top-menus/TopMenus.jsx";
+import { service as bookingService } from "../bookings/services/api.js";
+import InspectorReviews, {
+  waitingForReply,
+} from "../reviews/InspectorReviews.jsx";
+import {
+  previewReviewService,
+  sampleReviews,
+} from "../reviews/review-service.js";
+import { quietly } from "../../lib/logger.js";
 import {
   availabilityOn,
   calendarDays,
@@ -47,6 +57,8 @@ import "./inspector-workspace.css";
 
 // Development preview (/dev/inspector-settings): email choices kept in memory.
 const previewAlerts = previewAlertService();
+// Sample reviews for the design preview, kept in memory.
+const previewReviews = previewReviewService({ seed: sampleReviews("preview") });
 function Panel({ title, icon: Icon, action, children, className = "" }) {
   return (
     <section className={`iw-panel ${className}`}>
@@ -247,6 +259,7 @@ export default function InspectorWorkspace({
   navigate,
   logout,
   settings = false,
+  reviews = false,
   gate = false,
   preview = false,
 }) {
@@ -313,6 +326,29 @@ export default function InspectorWorkspace({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+  // Reviews page and the "waiting for your reply" count beside Reviews.
+  const reviewApi = preview ? previewReviews : bookingService;
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    let live = true;
+    reviewApi
+      .inspectorReviews()
+      .then((list) => live && setWaiting(waitingForReply(list)))
+      .catch(quietly("loading reviews"));
+    return () => {
+      live = false;
+    };
+  }, [reviewApi]);
+  // Log out from the profile menu (asks first if settings are unsaved).
+  async function signOut() {
+    if (dirty && !window.confirm("Discard unsaved changes and log out?"))
+      return;
+    try {
+      await logout();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
   function leave(to) {
     if (saving.current) return;
     if (dirty && !window.confirm("Discard your unsaved settings changes?"))
@@ -400,11 +436,26 @@ export default function InspectorWorkspace({
         <span className="iw-workspace-label">INSPECTOR WORKSPACE</span>
         <nav aria-label="Workspace">
           <button
-            className={!settings ? "active" : ""}
+            className={!settings && !reviews ? "active" : ""}
             onClick={() => leave(dashboard)}
           >
             <LayoutDashboard size={19} />
             Overview
+          </button>
+          <button
+            className={reviews ? "active" : ""}
+            onClick={() => leave(`${base}reviews`)}
+          >
+            <Star size={19} />
+            Reviews
+            {waiting > 0 && (
+              <span
+                className="iw-nav-count"
+                aria-label={`${waiting} waiting for your reply`}
+              >
+                {waiting}
+              </span>
+            )}
           </button>
           <button
             className={settings ? "active" : ""}
@@ -433,57 +484,35 @@ export default function InspectorWorkspace({
             <br />
             <strong>A clearer day ahead.</strong>
           </p>
-          <button
-            onClick={async () => {
-              if (
-                dirty &&
-                !window.confirm("Discard unsaved changes and log out?")
-              )
-                return;
-              try {
-                await logout();
-              } catch (e) {
-                setError(e.message);
-              }
-            }}
-          >
-            <LogOut size={17} />
-            Log out
-          </button>
         </div>
       </aside>
       <div className="iw-body">
         <header className="iw-topbar">
           <span>
-            {settings ? "Workspace / Settings" : "Workspace / Overview"}
+            {settings
+              ? "Workspace / Settings"
+              : reviews
+                ? "Workspace / Reviews"
+                : "Workspace / Overview"}
           </span>
           <div>
-            <button
-              className="iw-mobile-logout"
-              aria-label="Log out"
-              onClick={async () => {
-                if (
-                  dirty &&
-                  !window.confirm("Discard unsaved changes and log out?")
-                )
-                  return;
-                try {
-                  await logout();
-                } catch (e) {
-                  setError(e.message);
-                }
-              }}
-            >
-              <LogOut size={18} />
-            </button>
             <span className="iw-role">Inspector</span>
-            <span className="iw-avatar">
-              {(data.name || user.name || "I")
-                .split(" ")
-                .map((x) => x[0])
-                .slice(0, 2)
-                .join("")}
-            </span>
+            <TopMenus
+              user={user}
+              name={data.name || user.name}
+              role="inspector"
+              preview={preview}
+              onLogout={signOut}
+              avatar={
+                <span className="iw-avatar">
+                  {(data.name || user.name || "I")
+                    .split(" ")
+                    .map((x) => x[0])
+                    .slice(0, 2)
+                    .join("")}
+                </span>
+              }
+            />
           </div>
         </header>
         <main className="iw-main">
@@ -498,10 +527,18 @@ export default function InspectorWorkspace({
               <span className="eyebrow">
                 {settings
                   ? "MAKE ROOM FOR THE WAY YOU WORK"
-                  : "YOUR DAY, AT A GLANCE"}
+                  : reviews
+                    ? "WHAT CLIENTS SAY"
+                    : "YOUR DAY, AT A GLANCE"}
               </span>
               <h1>
-                {settings ? (
+                {reviews ? (
+                  <>
+                    Your reviews.
+                    <br />
+                    <em>In clients’ words.</em>
+                  </>
+                ) : settings ? (
                   <>
                     Your workspace.
                     <br />
@@ -518,12 +555,14 @@ export default function InspectorWorkspace({
                 )}
               </h1>
               <p>
-                {settings
-                  ? "Keep your details current and your working week in balance."
-                  : new Intl.DateTimeFormat("en-CA", {
-                      dateStyle: "full",
-                      timeZone: data.timezone,
-                    }).format(new Date())}
+                {reviews
+                  ? "Clients can rate you after they confirm everything is OK. Reviews show on your public profile, and you can reply in public."
+                  : settings
+                    ? "Keep your details current and your working week in balance."
+                    : new Intl.DateTimeFormat("en-CA", {
+                        dateStyle: "full",
+                        timeZone: data.timezone,
+                      }).format(new Date())}
               </p>
             </div>
             <div className="iw-heading-actions">
@@ -535,7 +574,7 @@ export default function InspectorWorkspace({
                   ? "Accepting requests"
                   : "Requests paused"}
               </span>
-              {!settings && (
+              {!settings && !reviews && (
                 <button
                   disabled={busy}
                   className="iw-secondary"
@@ -579,7 +618,12 @@ export default function InspectorWorkspace({
               {notice}
             </p>
           )}
-          {settings ? (
+          {reviews ? (
+            <InspectorReviews
+              api={reviewApi}
+              onChange={(list) => setWaiting(waitingForReply(list))}
+            />
+          ) : settings ? (
             <div className="iw-settings-grid">
               <div className="iw-stack">
                 {!preview && <ListingSettings user={user} />}

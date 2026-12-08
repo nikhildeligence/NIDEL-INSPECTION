@@ -3,7 +3,8 @@ REQUEST DETAILS: everything about one inspection request for the client or
 the inspector: times, fee, proposals, actions (accept, reschedule, cancel,
 start, report), files, questions and activity history.
 After the report is delivered the inspector's part is done, and the client
-reviews it: "Everything is OK" (All done) or "I have a question".
+reviews it: "Everything is OK" (All done) or "I have a question". Then the
+client can rate the inspector (features/reviews/RateInspector.jsx).
 */
 import "../styles/bookings.css";
 import CustomReportDialog from "./CustomReportDialog.jsx";
@@ -35,6 +36,7 @@ import { isComputer } from "../../inspection-report/model/device.js";
 import { RequestSupportingData } from "./RequestSupportingData.jsx";
 import { Field, Badge, ErrorNotice } from "./ui.jsx";
 import InspectionProgress from "./InspectionProgress.jsx";
+import RateInspector from "../../reviews/RateInspector.jsx";
 import { service, reportService } from "../services/api.js";
 import { openPage } from "../../../lib/navigation.js";
 import { openPendingTab } from "../../../lib/new-tab.js";
@@ -69,6 +71,8 @@ export default function RequestDetail({
     detailRef.current?.scrollIntoView({ block: "start" });
   }, [r.id]);
   const [detailTab, setDetailTab] = useState("overview");
+  // The client's star review: undefined until loaded, null when not rated yet.
+  const [myReview, setMyReview] = useState(undefined);
   const [inspectionDialog, setInspectionDialog] = useState(null);
   const [activityRevision, setActivityRevision] = useState(0);
   const [events, setEvents] = useState([]),
@@ -109,7 +113,12 @@ export default function RequestDetail({
     inspector = user.id === r.inspector_id,
     // After the report: "review", "question" or "all_done" (null before).
     stage = reviewStage(r),
-    badge = badgeFor(r, user.id);
+    // Clients see "Review pending" / "Reviewed" once their review is loaded.
+    reviewed =
+      !inspector && myReview !== undefined
+        ? { ...r, my_review_rating: myReview ? myReview.rating : null }
+        : r,
+    badge = badgeFor(reviewed, user.id);
   // "Which report?" box, shown right under the Replace, Delete or Open report button.
   const reportChoiceBox = (kind) =>
     reportChoice === kind && (
@@ -271,7 +280,14 @@ export default function RequestDetail({
           Report no. <strong>{r.report_number}</strong>
         </p>
       )}
-      {!inspector && <InspectionProgress request={r} />}
+      {!inspector && (
+        <InspectionProgress
+          request={{
+            ...r,
+            my_review_rating: myReview ? myReview.rating : null,
+          }}
+        />
+      )}
       <div className="bk-facts">
         <div>
           <small>
@@ -316,6 +332,9 @@ export default function RequestDetail({
       <div className="bk-assignment-layout">
         <div className="bk-assignment-content">
           <div hidden={detailTab !== "overview"}>
+            {!inspector && stage === "all_done" && (
+              <RateInspector request={r} api={api} onReview={setMyReview} />
+            )}
             <section className="bk-detail-card">
               <h3>Property & inspection scope</h3>
               <dl className="bk-detail-grid">

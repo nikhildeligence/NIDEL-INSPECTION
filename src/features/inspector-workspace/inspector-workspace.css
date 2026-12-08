@@ -911,10 +911,11 @@
     margin: 0 0 18px;
     font-size: 21px;
   }
+  /* Four menu items: two rows of two, so none is hidden off-screen. */
   .iw-sidebar nav {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
-    overflow-x: auto;
   }
   .iw-sidebar nav button {
     white-space: nowrap;

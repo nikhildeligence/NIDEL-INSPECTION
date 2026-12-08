@@ -7,11 +7,15 @@ import {
   ChevronRight,
   MapPin,
   Share2,
+  Star,
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase.js";
 import "../styles/public-profile.css";
 import { uuid } from "../../../lib/uuid.js";
 import { quietly } from "../../../lib/logger.js";
+import { createReviewService } from "../../reviews/review-service.js";
+import ReviewsSection from "../../reviews/ReviewsSection.jsx";
+import { averageText, reviewsText } from "../../reviews/review-model.js";
 const unwrap = async (promise) => {
   const { data, error } = await promise;
   if (error) throw error;
@@ -20,6 +24,8 @@ const unwrap = async (promise) => {
 // Public profile photos open through links that expire after five minutes.
 const PHOTO_LINK_SECONDS = 5 * 60;
 export const profileApi = {
+  // Reviews and the average rating (supabase/07-inspector-reviews.sql).
+  ...createReviewService(supabase),
   calendar: (id, start) =>
     unwrap(
       supabase.rpc("public_inspector_calendar", {
@@ -316,7 +322,30 @@ export function AvailabilityCalendar({ id, timezone, api = profileApi }) {
 }
 export function ProfessionalProfile({ record, api = profileApi, onBook }) {
   const p = record.profile,
-    [share, setShare] = useState("");
+    [share, setShare] = useState(""),
+    // { average, total, stars }; null while loading or when reviews are not set up.
+    [rating, setRating] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setRating(null);
+    api
+      .reviewSummaries?.([record.id])
+      .then((rows) => {
+        if (live)
+          setRating(
+            rows?.find((x) => x.inspector_id === record.id) || {
+              average: 0,
+              total: 0,
+              stars: [0, 0, 0, 0, 0],
+            },
+          );
+      })
+      .catch(quietly("loading the inspector's rating"));
+    return () => {
+      live = false;
+    };
+  }, [record.id, api]);
+  const rated = rating?.total > 0;
   useEffect(() => {
     const previous = document.title;
     document.title = `${p.name} | ${p.company || "Inspector"} | NIDEL INSPECT`;
@@ -370,20 +399,44 @@ export function ProfessionalProfile({ record, api = profileApi, onBook }) {
               <p>
                 <MapPin size={17} />
                 {p.city}, {p.province}
+                {rating && (
+                  <a
+                    href="#reviews"
+                    className={"ip-rating" + (rated ? "" : " is-new")}
+                  >
+                    {rated && (
+                      <>
+                        <Star size={17} aria-hidden="true" />
+                        <strong>{averageText(rating.average)}</strong>
+                      </>
+                    )}
+                    <span>
+                      {rated ? reviewsText(rating.total) : "No reviews yet"}
+                    </span>
+                  </a>
+                )}
               </p>
             </div>
-            <span
-              className={
-                "ip-status " + (p.availability === "accepting" ? "" : "paused")
-              }
-            >
-              <i />
-              {p.availability === "accepting"
-                ? "Accepting requests"
-                : "Bookings paused"}
-            </span>
+            <div className="ip-identity-actions">
+              <span
+                className={
+                  "ip-status " +
+                  (p.availability === "accepting" ? "" : "paused")
+                }
+              >
+                <i />
+                {p.availability === "accepting"
+                  ? "Accepting requests"
+                  : "Bookings paused"}
+              </span>
+              {rated && (
+                <a href="#reviews" className="ip-reviews-button">
+                  <Star size={16} aria-hidden="true" /> Reviews ({rating.total})
+                </a>
+              )}
+            </div>
           </div>
-          <div className="ip-facts">
+          <div className={"ip-facts" + (rated ? " has-rating" : "")}>
             <div>
               <strong>{p.years || "Not listed"}</strong>
               <span>Years in practice</span>
@@ -400,6 +453,17 @@ export function ProfessionalProfile({ record, api = profileApi, onBook }) {
               <strong>{(p.languages || []).join(", ") || "Not listed"}</strong>
               <span>Languages spoken</span>
             </div>
+            {rated && (
+              <div>
+                <strong>{averageText(rating.average)} out of 5</strong>
+                <span>
+                  From{" "}
+                  {rating.total === 1
+                    ? "1 verified inspection"
+                    : `${rating.total} verified inspections`}
+                </span>
+              </div>
+            )}
           </div>
         </header>
         <p role="status" className="ip-share-status">
@@ -473,6 +537,15 @@ export function ProfessionalProfile({ record, api = profileApi, onBook }) {
                 ))}
               </div>
             </section>
+            {/* Reviews come last, after everything the inspector wrote. */}
+            {rating && (
+              <ReviewsSection
+                inspectorId={record.id}
+                name={p.name}
+                summary={rating}
+                api={api}
+              />
+            )}
             <p className="ip-disclosure">
               Professional details are supplied by the inspector. NIDEL does not
               independently verify qualifications through this profile.
@@ -482,6 +555,15 @@ export function ProfessionalProfile({ record, api = profileApi, onBook }) {
             <section className="ip-card ip-booking">
               <span className="ip-eyebrow">Your next step</span>
               <h2>Let's plan your inspection.</h2>
+              {rated && (
+                <span className="ip-booking-rating">
+                  <Star size={16} aria-hidden="true" />
+                  <strong>{averageText(rating.average)}</strong> ·{" "}
+                  {rating.total === 1
+                    ? "1 verified review"
+                    : `${rating.total} verified reviews`}
+                </span>
+              )}
               <p>
                 Select your services and property details, then request a time
                 that works for you.

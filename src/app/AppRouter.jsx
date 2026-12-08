@@ -15,6 +15,7 @@ import ClientInspectionPage from "../features/bookings/pages/ClientInspectionPag
 import InspectorProfile from "../features/inspector-profile/InspectorProfile.jsx";
 import InspectorWorkspace from "../features/inspector-workspace/InspectorWorkspace.jsx";
 import AlertsPage from "../features/notifications/AlertsPage.jsx";
+import { showThemeOn } from "../features/themes/theme-store.js";
 import { api, watchAccount } from "../lib/supabase.js";
 
 const BookingPreview = import.meta.env.DEV
@@ -150,6 +151,8 @@ export function AppRouter({ Home }) {
     if (redirect.startsWith("/login")) rememberReturn(path);
     navigate(redirect, true);
   }, [redirect, path]);
+  // The colour theme chosen in the profile menu (never on the homepage).
+  useEffect(() => showThemeOn(path), [path]);
   useEffect(() => {
     if (path !== "/")
       document.title =
@@ -218,7 +221,11 @@ export function AppRouter({ Home }) {
     );
   if (
     import.meta.env.DEV &&
-    ["/dev/inspector-dashboard", "/dev/inspector-settings"].includes(path)
+    [
+      "/dev/inspector-dashboard",
+      "/dev/inspector-settings",
+      "/dev/inspector-reviews",
+    ].includes(path)
   )
     return (
       <InspectorWorkspace
@@ -231,6 +238,7 @@ export function AppRouter({ Home }) {
           role: "inspector",
         }}
         settings={path.endsWith("settings")}
+        reviews={path.endsWith("reviews")}
         navigate={navigate}
         logout={() => navigate("/")}
       />
@@ -320,6 +328,7 @@ export function AppRouter({ Home }) {
       "/dashboard/inspector",
       "/inspector/start",
       "/inspector/settings",
+      "/inspector/reviews",
     ].includes(path)
   )
     return (
@@ -328,6 +337,7 @@ export function AppRouter({ Home }) {
         user={user}
         gate={path === "/inspector/start"}
         settings={path === "/inspector/settings"}
+        reviews={path === "/inspector/reviews"}
         navigate={navigate}
         logout={async () => {
           await api("logout", {});

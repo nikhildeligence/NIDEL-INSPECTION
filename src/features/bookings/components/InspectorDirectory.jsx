@@ -1,20 +1,33 @@
 import React, { useEffect, useState } from "react";
-import { MapPin, Search, ArrowLeft, ArrowRight } from "lucide-react";
+import { MapPin, Search, ArrowLeft, ArrowRight, Star } from "lucide-react";
 import { ProfileAvatar, ProfessionalProfile } from "./PublicProfile.jsx";
 import { SERVICES } from "../model/booking-model.js";
+import { averageText, reviewsText } from "../../reviews/review-model.js";
+import { quietly } from "../../../lib/logger.js";
+import "../../reviews/reviews.css";
 export default function InspectorDirectory({ api, onBook, onMatch }) {
   const [rows, setRows] = useState([]),
     [query, setQuery] = useState(""),
     [service, setService] = useState(""),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
-    [profile, setProfile] = useState(null);
+    [profile, setProfile] = useState(null),
+    // Inspector id -> { average, total } (stars on each card).
+    [ratings, setRatings] = useState(new Map());
   useEffect(() => {
     let live = true;
     api
       .directory()
       .then((r) => {
-        if (live) setRows(r || []);
+        if (!live) return;
+        setRows(r || []);
+        api
+          .reviewSummaries?.((r || []).map((x) => x.id))
+          .then((list) => {
+            if (live)
+              setRatings(new Map((list || []).map((x) => [x.inspector_id, x])));
+          })
+          .catch(quietly("loading inspector ratings"));
       })
       .catch((e) => {
         if (live) setError(e.message);
@@ -102,6 +115,14 @@ export default function InspectorDirectory({ api, onBook, onMatch }) {
                 <div>
                   <h3>{p.name}</h3>
                   <p>{p.company || "Independent inspector"}</p>
+                  {ratings.get(r.id) && (
+                    <p className="bk-card-rating">
+                      <Star size={15} aria-hidden="true" />
+                      <strong>
+                        {averageText(ratings.get(r.id).average)}
+                      </strong>· {reviewsText(ratings.get(r.id).total)}
+                    </p>
+                  )}
                 </div>
               </div>
               <p className="bk-location">

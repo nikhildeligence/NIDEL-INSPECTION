@@ -1,0 +1,83 @@
+/* COLOUR THEMES: the themed colours of the whole platform and the theme list
+(ThemeMenu.jsx) shown under "Change theme" in the profile menu.
+The line below is replaced during the build by theme-css-plugin.js; see that
+file for how it works. Colours below are normal NiDel colours, so they follow
+the theme too. */
+@nidel-theme-colours;
+
+.theme-picker [role="radiogroup"] {
+  display: grid;
+  gap: 2px;
+}
+.theme-picker .theme-picker-option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 10px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+.theme-picker .theme-picker-option:hover {
+  background: #f3f6ed;
+}
+.theme-picker .theme-picker-option[aria-checked="true"] {
+  border-color: #d7e4c8;
+  background: #f4f8ee;
+}
+.theme-picker .theme-picker-option:focus-visible {
+  outline: 2px solid #719846;
+  outline-offset: 1px;
+}
+.theme-picker .theme-picker-swatch {
+  display: flex;
+  flex-shrink: 0;
+}
+.theme-picker .theme-picker-swatch i {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #d4ddd2;
+}
+.theme-picker .theme-picker-swatch i + i {
+  margin-left: -6px;
+}
+.theme-picker .theme-picker-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.theme-picker .theme-picker-text strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.theme-picker .theme-picker-text em {
+  color: #607068;
+  font-style: normal;
+  font-weight: 400;
+}
+.theme-picker .theme-picker-text span {
+  color: #607068;
+  font-size: 12px;
+}
+.theme-picker .theme-picker-check {
+  flex-shrink: 0;
+  color: #284c39;
+}
+.theme-picker .theme-picker-note {
+  margin-top: 6px;
+  padding: 10px 10px 4px;
+  border-top: 1px solid #edf1ea;
+  color: #607068;
+  font-size: 11.5px;
+  line-height: 1.5;
+}

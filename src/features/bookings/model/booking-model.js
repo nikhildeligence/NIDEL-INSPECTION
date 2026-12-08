@@ -296,9 +296,15 @@ export function reviewStage(r) {
 }
 
 // The status badge as the person looking at the request should read it.
+// my_review_rating (client only, when reviews are loaded): null = not rated
+// yet, 1-5 = the stars the client gave (supabase/07-inspector-reviews.sql).
 export function badgeFor(r, userId) {
   const inspector = r.inspector_id === userId;
   const stage = reviewStage(r);
+  if (stage === "all_done" && !inspector && r.my_review_rating === null)
+    return { key: "review_pending", label: "Review pending" };
+  if (stage === "all_done" && !inspector && r.my_review_rating > 0)
+    return { key: "reviewed", label: "Reviewed" };
   if (stage === "all_done") return { key: "all_done", label: "All done" };
   if (stage === "question")
     return {
@@ -327,6 +333,7 @@ export const INBOX_FILTERS = {
     ["all", "All"],
     ["active", "Active"],
     ["reports", "Reports"],
+    ["review_pending", "Review pending"],
   ],
   inspector: [
     ["all", "All"],
@@ -348,6 +355,8 @@ export function inFilter(r, filter) {
       (r.status === "proposed" && r.proposed_by === r.inspector_id)
     );
   if (filter === "all_done") return stage === "all_done";
+  if (filter === "review_pending")
+    return stage === "all_done" && r.my_review_rating === null;
   return true;
 }
 
@@ -368,11 +377,15 @@ const EVENT_NAMES = {
   information_resolve: "marked the details as reviewed",
   question: "question about the report",
   client_done: "everything is OK",
+  review_posted: "left a review",
+  review_updated: "updated the review",
+  review_replied: "replied to the review",
 };
 export const eventName = (action) =>
   EVENT_NAMES[action] || String(action || "").replaceAll("_", " ");
 
-// Client progress: Requested → Confirmed → Inspection → Report ready → All done.
+// Client progress: Requested → Confirmed → Inspection → Report ready → All done
+// (→ Review, when reviews are loaded).
 // Returns the steps (label, note, done) and the index of the current one.
 export function progressSteps(r) {
   const confirmed =
@@ -418,6 +431,20 @@ export function progressSteps(r) {
       done: stage === "all_done",
     },
   ];
+  // Clients also see the review step once reviews are loaded (my_review_rating
+  // is null before they rate, then 1-5).
+  if (r.my_review_rating !== undefined) {
+    const n = r.my_review_rating;
+    steps.push({
+      label: "Review",
+      note: n
+        ? `You rated ${n} ${n === 1 ? "star" : "stars"}`
+        : stage === "all_done"
+          ? "Rate your inspector"
+          : "After everything is OK",
+      done: n > 0,
+    });
+  }
   const current = steps.findIndex((s) => !s.done);
   return { steps, current };
 }

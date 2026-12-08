@@ -1,0 +1,461 @@
+/* TOP-RIGHT MENUS (TopMenus.jsx): notification bell and profile menu.
+Selectors start with .top-menus so the workspace-wide button, p and small
+styles of the client and inspector pages don't restyle the menus.
+Colours are normal NiDel colours, so they follow the chosen theme. */
+.top-menus {
+  --top-menu-size: 38px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.top-menus .top-menu {
+  display: inline-flex;
+}
+
+/* Buttons: the bell and the round profile button (which shows the page's
+   own avatar inside it). */
+.top-menus .top-menu-avatar,
+.top-menus .top-menu-bell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s,
+    background-color 0.2s;
+}
+.top-menus .top-menu-avatar {
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.top-menus .top-menu-bell {
+  position: relative;
+  width: var(--top-menu-size);
+  height: var(--top-menu-size);
+  border: 1px solid #e1e7df;
+  background: #fff;
+  color: #42603c;
+}
+.top-menus .top-menu-avatar:hover,
+.top-menus .top-menu-avatar[aria-expanded="true"] {
+  background: none;
+  box-shadow: 0 0 0 3px #d7eda8;
+}
+.top-menus .top-menu-bell:hover,
+.top-menus .top-menu-bell[aria-expanded="true"] {
+  border-color: #d7e4c8;
+  background: #f3f6ed;
+  box-shadow: 0 0 0 3px #eef5e4;
+}
+.top-menus .top-menu-avatar:focus-visible,
+.top-menus .top-menu-bell:focus-visible {
+  outline: 3px solid #719846;
+  outline-offset: 3px;
+}
+.top-menus .top-menu-badge {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #c8452f;
+  box-shadow: 0 0 0 2px #fff;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Panels: both open under the buttons, lined up with the right edge. */
+.top-menus .top-menu-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  max-height: min(640px, calc(100dvh - 100px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  border: 1px solid #e1e7df;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 18px 42px #143f3224;
+  color: #193c33;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  animation: top-menu-in 0.16s ease-out;
+}
+@keyframes top-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.top-menus .top-menu-panel p {
+  margin: 0;
+}
+.top-menus .top-menu-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Profile menu */
+.top-menus .profile-menu.is-alerts {
+  width: 350px;
+}
+.top-menus .profile-menu-person {
+  display: grid;
+  gap: 2px;
+  padding: 10px 10px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #edf1ea;
+}
+.top-menus .profile-menu-person strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.top-menus .profile-menu-person span {
+  color: #607068;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.top-menus .profile-menu-person em {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #eef5e4;
+  color: #4a6540;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+}
+.top-menus .profile-menu-items {
+  display: grid;
+  gap: 2px;
+}
+.top-menus .profile-menu-items.is-last {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #edf1ea;
+}
+.top-menus .profile-menu-items button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 0;
+  padding: 10px;
+  margin: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.top-menus .profile-menu-items button:hover {
+  background: #f3f6ed;
+}
+.top-menus .profile-menu-items button:focus-visible {
+  outline: 2px solid #719846;
+  outline-offset: 1px;
+}
+.top-menus .profile-menu-items svg {
+  flex-shrink: 0;
+  color: #4a6540;
+}
+.top-menus .profile-menu-items span {
+  flex: 1;
+}
+.top-menus .profile-menu-items small {
+  display: inline;
+  color: #607068;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.top-menus .profile-menu-items svg:last-child:not(:first-child) {
+  color: #8a978e;
+}
+.top-menus .profile-menu-subhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #edf1ea;
+}
+.top-menus .profile-menu-subhead button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #42603c;
+  cursor: pointer;
+}
+.top-menus .profile-menu-subhead button:hover {
+  background: #f3f6ed;
+}
+.top-menus .profile-menu-subhead button:focus-visible {
+  outline: 2px solid #719846;
+  outline-offset: 1px;
+}
+.top-menus .profile-menu-subhead strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+/* Email alert switches (EmailAlertSettings.jsx), sized for the menu. */
+.top-menus .profile-menu-alerts {
+  padding: 2px 4px 4px;
+}
+.top-menus .profile-menu-alerts .na-settings {
+  gap: 10px;
+}
+.top-menus .profile-menu-alerts .na-intro {
+  color: #3d5446;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.top-menus .profile-menu-alerts .na-row {
+  gap: 12px;
+  padding: 11px 12px;
+}
+.top-menus .profile-menu-alerts .na-text strong {
+  font-size: 13.5px;
+}
+.top-menus .profile-menu-alerts .na-text small {
+  display: block;
+  color: #5c6b61;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.top-menus .profile-menu-alerts .na-status {
+  min-height: 0;
+  color: #2f6b4c;
+  font-size: 12px;
+}
+.top-menus .profile-menu-alerts .na-status:empty {
+  display: none;
+}
+.top-menus .profile-menu-alerts .na-muted {
+  color: #5c6b61;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+/* Notifications */
+.top-menus .notification-panel {
+  width: 370px;
+  padding: 6px;
+}
+.top-menus .notification-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 10px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #edf1ea;
+}
+.top-menus .notification-head strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.top-menus .notification-head span {
+  color: #607068;
+  font-size: 12px;
+}
+.top-menus .notification-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.top-menus .notification-list button {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 0;
+  padding: 11px 26px 11px 10px;
+  margin: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+.top-menus .notification-list button:hover {
+  background: #f3f6ed;
+}
+.top-menus .notification-list button.is-new {
+  background: #f4f8ee;
+}
+.top-menus .notification-list button.is-new:hover {
+  background: #edf4e4;
+}
+.top-menus .notification-list button:focus-visible {
+  outline: 2px solid #719846;
+  outline-offset: 1px;
+}
+.top-menus .notification-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #eef5e4;
+  color: #42603c;
+}
+.top-menus .notification-icon.is-stopped {
+  background: #fff1ec;
+  color: #a3301f;
+}
+.top-menus .notification-icon.is-message {
+  background: #edf3fb;
+  color: #2b5592;
+}
+.top-menus .notification-icon.is-review {
+  background: #fff6e0;
+  color: #b07d10;
+}
+.top-menus .notification-icon.is-report {
+  background: #f3eefb;
+  color: #5b3fa0;
+}
+.top-menus .notification-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.top-menus .notification-text strong {
+  font-weight: 650;
+}
+.top-menus .notification-text q {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: #3d5446;
+  font-size: 12.5px;
+}
+.top-menus .notification-text small {
+  display: block;
+  overflow: hidden;
+  color: #607068;
+  font-size: 12px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-menus .notification-dot {
+  position: absolute;
+  top: 18px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c8452f;
+}
+.top-menus .notification-loading {
+  padding: 22px 10px;
+  color: #607068;
+  font-size: 13px;
+  text-align: center;
+}
+.top-menus .notification-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 26px 18px 22px;
+  color: #607068;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+.top-menus .notification-empty svg {
+  color: #8aa36d;
+}
+.top-menus .notification-empty strong {
+  color: #193c33;
+  font-size: 14px;
+}
+.top-menus .notification-empty button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  margin-top: 6px;
+  padding: 7px 12px;
+  border: 1px solid #d7e4c8;
+  border-radius: 8px;
+  background: #fff;
+  color: #284c39;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Where the menus sit on each page. */
+.bk-topbar.has-profile-menu > span:nth-child(2) {
+  margin-left: auto;
+}
+.bk-topbar.has-profile-menu > .top-menus {
+  --top-menu-size: 32px;
+  align-self: center;
+  margin: -7px 0 -7px 14px;
+}
+.bk-topbar-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #e8eedc;
+  color: #42603c;
+  font-size: 13px;
+  font-weight: 600;
+}
+.profile-header-right > .top-menus {
+  --top-menu-size: 40px;
+}

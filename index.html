@@ -10,6 +10,28 @@
     />
     <title>NIDEL INSPECT — Every detail. A clearer picture.</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Saved colour theme (src/features/themes/theme-store.js), applied
+      // before the first paint so pages don't flash the default colours.
+      // Never on the public homepage.
+      try {
+        var theme = localStorage.getItem("nidel.theme");
+        var css = localStorage.getItem("nidel.themeColours");
+        if (
+          /^[a-z]+$/.test(theme || "") &&
+          theme !== "forest" &&
+          location.pathname !== "/"
+        ) {
+          document.documentElement.dataset.theme = theme;
+          if (css) {
+            var style = document.createElement("style");
+            style.id = "nidel-theme-colours";
+            style.textContent = css;
+            document.head.appendChild(style);
+          }
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

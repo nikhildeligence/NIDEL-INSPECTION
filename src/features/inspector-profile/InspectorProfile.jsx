@@ -40,6 +40,7 @@ import {
 } from "./inspector-model.js";
 import { inspectorService, profileError } from "./inspector-service.js";
 import "./inspector-profile.css";
+import TopMenus from "../top-menus/TopMenus.jsx";
 
 // One navigation icon for each step in STEPS.
 
@@ -438,13 +439,21 @@ export default function InspectorProfile({
         </button>
         <div className="profile-header-right">
           <span>Inspector workspace</span>
-          <span className="profile-avatar">
-            {(data.name || "I")
-              .split(" ")
-              .map((x) => x[0])
-              .slice(0, 2)
-              .join("")}
-          </span>
+          <TopMenus
+            user={user}
+            name={data.name || user.name}
+            role="inspector"
+            preview={preview}
+            avatar={
+              <span className="profile-avatar">
+                {(data.name || "I")
+                  .split(" ")
+                  .map((x) => x[0])
+                  .slice(0, 2)
+                  .join("")}
+              </span>
+            }
+          />
         </div>
       </header>
       <main className="profile-shell">

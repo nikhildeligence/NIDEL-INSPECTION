@@ -4,7 +4,7 @@ inspector, with filters and the selected request's details.
 */
 import "../styles/bookings.css";
 import React, { useEffect, useState } from "react";
-import { ArrowRight, CalendarDays } from "lucide-react";
+import { ArrowRight, CalendarDays, Star } from "lucide-react";
 import {
   badgeFor,
   formatTime,
@@ -15,9 +15,13 @@ import { bookingError } from "../services/booking-service.js";
 import { Badge, ErrorNotice } from "./ui.jsx";
 import RequestDetail from "./RequestDetail.jsx";
 import { service } from "../services/api.js";
+import { Stars } from "../../reviews/Stars.jsx";
+import { firstName, starsText } from "../../reviews/review-model.js";
 
 export default function BookingInbox({ user, api = service }) {
   const [rows, setRows] = useState([]),
+    // Client: request id -> stars given (null while reviews are unavailable).
+    [ratings, setRatings] = useState(null),
     [selected, setSelected] = useState(""),
     [filter, setFilter] = useState("all"),
     [error, setError] = useState(""),
@@ -26,7 +30,16 @@ export default function BookingInbox({ user, api = service }) {
     setLoading(true);
     setError("");
     try {
-      setRows(await api.list());
+      const [list, reviews] = await Promise.all([
+        api.list(),
+        user.role !== "inspector" && api.myReviews
+          ? api.myReviews().catch(() => null)
+          : null,
+      ]);
+      setRows(list);
+      setRatings(
+        reviews ? new Map(reviews.map((v) => [v.request_id, v.rating])) : null,
+      );
     } catch (e) {
       setError(bookingError(e));
     } finally {
@@ -37,9 +50,19 @@ export default function BookingInbox({ user, api = service }) {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the account or data source changes
   }, [api, user.id]);
-  const active = rows.filter((r) => inFilter(r, "active")),
-    visible = rows.filter((r) => inFilter(r, filter)),
-    filters = INBOX_FILTERS[user.role === "inspector" ? "inspector" : "client"];
+  // After "Everything is OK" a client's inspection is "Review pending" or "Reviewed".
+  const shown = ratings
+      ? rows.map((r) =>
+          r.status === "completed" && r.client_done_at
+            ? { ...r, my_review_rating: ratings.get(r.id) ?? null }
+            : r,
+        )
+      : rows,
+    active = shown.filter((r) => inFilter(r, "active")),
+    visible = shown.filter((r) => inFilter(r, filter)),
+    filters = INBOX_FILTERS[
+      user.role === "inspector" ? "inspector" : "client"
+    ].filter(([f]) => f !== "review_pending" || ratings);
   return (
     <div className="bk-root">
       <div className="bk-facts">
@@ -72,7 +95,11 @@ export default function BookingInbox({ user, api = service }) {
                 ? "Requests & appointments"
                 : "Your inspections"}
             </h2>
-            <p>Details, updates and reports in one place.</p>
+            <p>
+              {user.role === "inspector"
+                ? "Details, updates and reports in one place."
+                : "Details, updates, reports and reviews in one place."}
+            </p>
           </div>
           <button disabled={loading} onClick={load}>
             Refresh
@@ -82,8 +109,13 @@ export default function BookingInbox({ user, api = service }) {
         <div className="bk-actions">
           {filters.map(([f, label]) => {
             // Inspectors see how many delivered reports are in each review step.
-            const count = ["questions", "waiting", "all_done"].includes(f)
-              ? rows.filter((r) => inFilter(r, f)).length
+            const count = [
+              "questions",
+              "waiting",
+              "all_done",
+              "review_pending",
+            ].includes(f)
+              ? shown.filter((r) => inFilter(r, f)).length
               : 0;
             return (
               <button
@@ -145,6 +177,19 @@ export default function BookingInbox({ user, api = service }) {
                     {r.report_number && " · Report no. " + r.report_number}
                   </small>
                 </span>
+                {badge.key === "review_pending" && (
+                  <span className="rv-rate-cta">
+                    <Star size={14} aria-hidden="true" /> Rate{" "}
+                    {firstName(r.inspector_name)}
+                  </span>
+                )}
+                {badge.key === "reviewed" && (
+                  <Stars
+                    value={r.my_review_rating}
+                    size={15}
+                    label={`You rated ${starsText(r.my_review_rating)}`}
+                  />
+                )}
                 <Badge status={badge.key} label={badge.label} />
                 <ArrowRight size={18} />
               </Row>
@@ -167,10 +212,10 @@ export default function BookingInbox({ user, api = service }) {
           Showing your latest 100 requests. Refresh to check for new responses.
         </small>
       </section>
-      {rows.find((r) => r.id === selected) && (
+      {shown.find((r) => r.id === selected) && (
         <RequestDetail
           key={selected}
-          request={rows.find((r) => r.id === selected)}
+          request={shown.find((r) => r.id === selected)}
           user={user}
           api={api}
           onChange={(next) =>

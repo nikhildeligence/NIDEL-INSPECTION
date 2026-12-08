@@ -1,16 +1,17 @@
 /*
-CLIENT WORKSPACE (/dashboard/client): explore inspectors, book an inspection,
-follow requests in the inbox and choose email alerts.
+CLIENT WORKSPACE (/dashboard/client): explore inspectors, book an inspection
+and follow requests in the inbox. The top-right corner has notifications and
+the profile menu (theme, email alerts, log out).
 */
 import "../styles/bookings.css";
 import React, { useEffect, useState } from "react";
-import { Bell, Check, ClipboardList, House, Plus, Search } from "lucide-react";
+import { Check, ClipboardList, House, Plus, Search } from "lucide-react";
 import InspectorDirectory from "../components/InspectorDirectory.jsx";
 import { ErrorNotice } from "../components/ui.jsx";
 import BookingInbox from "../components/BookingInbox.jsx";
 import FindInspector from "../components/FindInspector.jsx";
 import { service } from "../services/api.js";
-import EmailAlertSettings from "../../notifications/EmailAlertSettings.jsx";
+import TopMenus from "../../top-menus/TopMenus.jsx";
 
 export default function ClientWorkspace({
   user,
@@ -55,6 +56,13 @@ export default function ClientWorkspace({
     setView("find");
     window.scrollTo(0, 0);
   }
+  async function signOut() {
+    try {
+      await logout();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
   function bookWith(r) {
     setChosenInspector(r);
     setView("find");
@@ -85,53 +93,34 @@ export default function ClientWorkspace({
         >
           <Plus size={19} /> Book an inspection
         </button>
-        <button
-          className={view === "alerts" ? "selected" : ""}
-          onClick={() => setView("alerts")}
-        >
-          <Bell size={19} /> Email alerts
-        </button>
         <div className="bk-sidebar-bottom">
           <div className="bk-avatar">{user.name?.slice(0, 1)}</div>
           <strong>{user.name}</strong>
-          <button
-            onClick={async () => {
-              try {
-                await logout();
-              } catch (e) {
-                setError(e.message);
-              }
-            }}
-          >
-            Log out
-          </button>
         </div>
       </aside>
       <main className="bk-main">
-        <header className="bk-topbar">
+        <header className="bk-topbar has-profile-menu">
           <span>
             Your workspace /{" "}
             {view === "find"
               ? "New inspection"
               : view === "browse"
                 ? "Explore inspectors"
-                : view === "alerts"
-                  ? "Email alerts"
-                  : "Overview"}
+                : "Overview"}
           </span>
           <span>{user.name}</span>
-          <button
-            className="bk-mobile-logout"
-            onClick={async () => {
-              try {
-                await logout();
-              } catch (e) {
-                setError(e.message);
-              }
-            }}
-          >
-            Log out
-          </button>
+          <TopMenus
+            user={user}
+            role="client"
+            bookingApi={api}
+            alertsApi={alerts}
+            onLogout={signOut}
+            avatar={
+              <span className="bk-topbar-avatar">
+                {user.name?.slice(0, 1) || "C"}
+              </span>
+            }
+          />
         </header>
         <section className="bk-welcome">
           <div>
@@ -141,16 +130,12 @@ export default function ClientWorkspace({
                 ? "Your next inspection."
                 : view === "browse"
                   ? "Find the right inspector for you."
-                  : view === "alerts"
-                    ? "Choose your emails."
-                    : `Welcome back, ${user.name?.split(" ")[0] || "there"}.`}
+                  : `Welcome back, ${user.name?.split(" ")[0] || "there"}.`}
             </h1>
             <p>
               {view === "find"
                 ? "A thoughtful match. A confident next step."
-                : view === "alerts"
-                  ? "Decide which updates NiDel sends to your inbox."
-                  : "Find your inspector. Follow your booking. Keep the details together."}
+                : "Find your inspector. Follow your booking. Keep the details together."}
             </p>
           </div>
           {view === "overview" && (
@@ -160,12 +145,7 @@ export default function ClientWorkspace({
           )}
         </section>
         <ErrorNotice error={error} />
-        {view === "alerts" ? (
-          <section className="bk-panel">
-            <h2>Email alerts</h2>
-            <EmailAlertSettings role="client" email={user.email} api={alerts} />
-          </section>
-        ) : view === "browse" ? (
+        {view === "browse" ? (
           <InspectorDirectory
             api={api}
             onBook={bookWith}

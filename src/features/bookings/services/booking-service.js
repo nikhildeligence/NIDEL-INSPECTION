@@ -2,6 +2,7 @@ import { validateReportFile } from "../model/report-file.js";
 import { validateSupportingFile } from "../model/supporting-files.js";
 import { uuid } from "../../../lib/uuid.js";
 import { quietly } from "../../../lib/logger.js";
+import { createReviewService } from "../../reviews/review-service.js";
 // Private documents and reports open through links that expire after 60 seconds.
 const FILE_LINK_SECONDS = 60;
 // All writes go through permission-checked database functions. No local storage fallback.
@@ -35,6 +36,8 @@ export function createBookingService(client) {
     return data;
   };
   return {
+    // Star ratings and comments (supabase/07-inspector-reviews.sql).
+    ...createReviewService(client),
     directory: (id = null, province = null) =>
       result(
         client.rpc("inspector_directory", {
@@ -75,6 +78,19 @@ export function createBookingService(client) {
           .select("*")
           .eq("request_id", id)
           .order("id", { ascending: true }),
+      ),
+    // Notification bell: the latest activity on this person's inspections done
+    // by the other person (database rules only return their own inspections).
+    recentActivity: (userId, limit = 20) =>
+      result(
+        client
+          .from("inspection_events")
+          .select(
+            "id,request_id,actor_id,action,note,created_at,request:inspection_requests(client_id,inspector_id,client_name,inspector_name,address:details->>address)",
+          )
+          .neq("actor_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(limit),
       ),
     create: (id, inspector, details, starts, ends) =>
       result(

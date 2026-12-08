@@ -7,6 +7,10 @@ import { ProfessionalProfile } from "../components/PublicProfile.jsx";
 import { validateReportFile } from "../model/report-file.js";
 import { uuid } from "../../../lib/uuid.js";
 import { previewAlertService } from "../../notifications/alert-groups.js";
+import {
+  previewReviewService,
+  sampleReviews,
+} from "../../reviews/review-service.js";
 
 // Email alert choices for the preview, kept in memory.
 const previewAlerts = previewAlertService();
@@ -46,6 +50,12 @@ export default function BookingPreview() {
       questions = [],
       actor = client.id;
     const api = {
+      // Star reviews in memory: sample reviews for Alex, and the client's own.
+      ...previewReviewService({
+        seed: sampleReviews(inspector.id),
+        who: () => actor,
+        requestFor: (id) => rows.find((x) => x.id === id),
+      }),
       directory: async () => [
         { id: inspector.id, profile },
         {
@@ -96,6 +106,27 @@ export default function BookingPreview() {
       list: async () => structuredClone(rows),
       events: async (id) =>
         structuredClone(events.filter((e) => e.request_id === id)),
+      // Notification bell: what the other person did (switch roles to try it).
+      recentActivity: async (userId, limit = 20) =>
+        structuredClone(
+          events
+            .filter((e) => e.actor_id !== userId)
+            .map((e) => {
+              const r = rows.find((x) => x.id === e.request_id) || {};
+              return {
+                ...e,
+                request: {
+                  client_id: r.client_id,
+                  inspector_id: r.inspector_id,
+                  client_name: r.client_name,
+                  inspector_name: r.inspector_name,
+                  address: r.details?.address,
+                },
+              };
+            })
+            .reverse()
+            .slice(0, limit),
+        ),
       create: async (id, i, d, s, e) => {
         const r = {
           id,

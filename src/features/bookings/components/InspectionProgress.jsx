@@ -1,6 +1,7 @@
 /*
 INSPECTION PROGRESS (client view): where the booking is, in simple steps:
-Requested → Confirmed → Inspection → Report ready → All done.
+Requested → Confirmed → Inspection → Report ready → All done (→ Review once
+the client's review is loaded, see features/reviews).
 */
 import React from "react";
 import { Check } from "lucide-react";
@@ -16,7 +17,10 @@ export default function InspectionProgress({ request: r }) {
     );
   const { steps, current } = progressSteps(r);
   return (
-    <ol className="bk-progress" aria-label="Inspection progress">
+    <ol
+      className={"bk-progress" + (steps.length > 5 ? " has-6" : "")}
+      aria-label="Inspection progress"
+    >
       {steps.map((s, i) => (
         <li
           key={s.label}

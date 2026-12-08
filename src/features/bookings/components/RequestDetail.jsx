@@ -413,7 +413,7 @@ export default function RequestDetail({
             <header>
               <div>
                 <h3>Messages & activity</h3>
-                <p>Your conversation and booking updates, in order.</p>
+                <p>Chat messages and booking updates, shown separately.</p>
               </div>
               <button
                 disabled={busy}

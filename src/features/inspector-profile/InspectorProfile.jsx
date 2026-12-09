@@ -41,6 +41,71 @@ import {
 import { inspectorService, profileError } from "./inspector-service.js";
 import "./inspector-profile.css";
 import TopMenus from "../top-menus/TopMenus.jsx";
+import { service as bookingService } from "../bookings/services/api.js";
+import { bookingError } from "../bookings/services/booking-service.js";
+
+function PublishProfileDialog({ onExit }) {
+  const dialog = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  async function publish() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await bookingService.publish(true);
+      onExit();
+    } catch (e) {
+      setError(bookingError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="profile-publish-dialog"
+      aria-labelledby="profile-publish-title"
+      aria-describedby="profile-publish-description"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onExit();
+      }}
+    >
+      <h2 id="profile-publish-title">
+        Would you like to publish your profile now?
+      </h2>
+      <p id="profile-publish-description">
+        Clients can find your profile and send requests. You can also publish it
+        later from Settings.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <div className="profile-publish-actions">
+        <button
+          className="button profile-secondary"
+          disabled={busy}
+          onClick={onExit}
+        >
+          Later
+        </button>
+        <button
+          className="button button-dark"
+          disabled={busy}
+          onClick={publish}
+        >
+          {busy ? "Publishing…" : "Yes"}
+        </button>
+      </div>
+    </dialog>
+  );
+}
 
 // One navigation icon for each step in STEPS.
 
@@ -162,6 +227,7 @@ export default function InspectorProfile({
     [loadFailed, setLoadFailed] = useState(false),
     [savedAt, setSavedAt] = useState(""),
     [status, setStatus] = useState("draft"),
+    [showPublishPrompt, setShowPublishPrompt] = useState(false),
     [documents, setDocuments] = useState([]),
     [docError, setDocError] = useState(""),
     [uploading, setUploading] = useState(false),
@@ -326,7 +392,10 @@ export default function InspectorProfile({
           ? "Profile setup complete. Your information is saved privately; credentials are not yet verified."
           : "Draft saved to Supabase. You can return whenever you’re ready.",
       );
-      if ((exit || finish) && stamp === revision.current) onExit();
+      if ((exit || finish) && stamp === revision.current) {
+        if (finish && status !== "complete") setShowPublishPrompt(true);
+        else onExit();
+      }
       return true;
     } catch (e) {
       setError(profileError(e));
@@ -1483,6 +1552,7 @@ export default function InspectorProfile({
           <span>A considered profile. A confident first impression.</span>
         </footer>
       </main>
+      {showPublishPrompt && <PublishProfileDialog onExit={onExit} />}
     </div>
   );
 }

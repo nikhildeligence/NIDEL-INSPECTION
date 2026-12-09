@@ -1025,24 +1025,97 @@ Base rules appear first; @media rules adapt the layout to screen size. */
   border-radius: 24px;
   background: #fff;
   color: #263e35;
+  box-shadow: 0 24px 70px rgb(20 45 34 / 18%);
 }
 .profile-publish-dialog::backdrop {
   background: rgb(38 62 53 / 40%);
 }
+.profile-publish-eyebrow {
+  display: block;
+  margin-bottom: 16px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2.4px;
+  text-transform: uppercase;
+}
 .profile-publish-dialog h2 {
   margin: 0 0 16px;
   font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -1px;
   line-height: 1.3;
 }
-.profile-publish-dialog p {
-  margin: 0 0 24px;
+.profile-publish-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px;
+  border: 1px solid #e4e7e1;
+  border-radius: 14px;
+}
+.profile-publish-option strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.profile-publish-option p {
+  margin: 4px 0 0;
+  color: #7b8278;
+  font-size: 13px;
   line-height: 1.6;
+}
+.profile-publish-switch {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 30px;
+  padding: 3px;
+  border: 0;
+  border-radius: 20px;
+  background: #cdd3c7;
+  cursor: pointer;
+}
+.profile-publish-switch span {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(20 45 34 / 20%);
+}
+.profile-publish-switch[aria-checked="true"] {
+  background: #203d30;
+}
+.profile-publish-switch[aria-checked="true"] span {
+  transform: translateX(22px);
+}
+.profile-publish-switch:focus-visible {
+  outline: 3px solid #657453;
+  outline-offset: 4px;
+}
+.profile-publish-switch:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 .profile-publish-dialog [role="alert"] {
   color: #a83232;
+  margin: 16px 0 0;
 }
 .profile-publish-actions {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+  margin-top: 28px;
+}
+.profile-publish-actions .button {
+  min-width: 100px;
+}
+@media (max-width: 480px) {
+  .profile-publish-dialog {
+    padding: 24px;
+  }
+  .profile-publish-option {
+    gap: 12px;
+    padding: 14px;
+  }
 }

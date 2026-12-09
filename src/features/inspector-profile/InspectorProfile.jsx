@@ -47,6 +47,7 @@ import { bookingError } from "../bookings/services/booking-service.js";
 function PublishProfileDialog({ onExit }) {
   const dialog = useRef(null);
   const [busy, setBusy] = useState(false);
+  const [published, setPublished] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     const element = dialog.current;
@@ -59,8 +60,7 @@ function PublishProfileDialog({ onExit }) {
     setBusy(true);
     setError("");
     try {
-      await bookingService.publish(true);
-      onExit();
+      setPublished(await bookingService.publish(!published));
     } catch (e) {
       setError(bookingError(e));
     } finally {
@@ -79,28 +79,35 @@ function PublishProfileDialog({ onExit }) {
         if (!busy) onExit();
       }}
     >
-      <h2 id="profile-publish-title">
-        Would you like to publish your profile now?
-      </h2>
-      <p id="profile-publish-description">
-        Clients can find your profile and send requests. You can also publish it
-        later from Settings.
-      </p>
-      {error && <p role="alert">{error}</p>}
-      <div className="profile-publish-actions">
+      <span className="profile-publish-eyebrow">Settings</span>
+      <h2 id="profile-publish-title">Go live when you’re ready.</h2>
+      <div className="profile-publish-option">
+        <div>
+          <strong id="profile-publish-label">
+            Publish profile &amp; accept enquiries
+          </strong>
+          <p id="profile-publish-description">
+            Clients can find your profile and send requests.
+          </p>
+        </div>
         <button
-          className="button profile-secondary"
-          disabled={busy}
-          onClick={onExit}
-        >
-          Later
-        </button>
-        <button
-          className="button button-dark"
+          type="button"
+          role="switch"
+          aria-checked={published}
+          aria-labelledby="profile-publish-label"
+          aria-describedby="profile-publish-description"
+          aria-busy={busy}
+          className="profile-publish-switch"
           disabled={busy}
           onClick={publish}
         >
-          {busy ? "Publishing…" : "Yes"}
+          <span />
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="profile-publish-actions">
+        <button className="button button-dark" disabled={busy} onClick={onExit}>
+          {busy ? "Saving…" : "Done"}
         </button>
       </div>
     </dialog>

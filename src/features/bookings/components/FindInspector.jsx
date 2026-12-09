@@ -70,13 +70,7 @@ export default function FindInspector({
     [attachments, setAttachments] = useState([]),
     [sentRequest, setSentRequest] = useState(null);
   const preferred = new URLSearchParams(location.search).get("inspector");
-  const matches = rankInspectors(
-    inspectors.filter(
-      (inspector) => inspector.id !== retryRequest?.inspector_id,
-    ),
-    details,
-    sort,
-  );
+  const matches = rankInspectors(inspectors, details, sort);
   const profileRef = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);

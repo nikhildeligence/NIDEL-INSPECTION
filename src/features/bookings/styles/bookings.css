@@ -1715,6 +1715,8 @@
   margin: 8px 0 20px;
 }
 .bk-root .bk-matching {
+  container-type: inline-size;
+  min-width: 0;
   background: transparent;
   border: 0;
   padding: 0;
@@ -1755,10 +1757,9 @@
 }
 .bk-match-row {
   display: grid;
-  grid-template-columns: minmax(220px, 1.3fr) minmax(180px, 1fr) minmax(
-      110px,
-      auto
-    ) 150px;
+  grid-template-columns:
+    minmax(220px, 1.3fr) minmax(180px, 1fr) minmax(110px, auto)
+    150px;
   align-items: center;
   gap: 20px;
   padding: 22px;
@@ -1772,6 +1773,17 @@
   align-items: center;
   gap: 16px;
   min-width: 0;
+}
+.bk-match-row > *,
+.bk-match-person > div,
+.bk-match-header > div {
+  min-width: 0;
+}
+.bk-match-person h3,
+.bk-match-tags span,
+.bk-match-price,
+.bk-match-header p {
+  overflow-wrap: anywhere;
 }
 .bk-match-person .ip-avatar {
   width: 50px;
@@ -1825,6 +1837,7 @@
   gap: 4px;
 }
 .bk-root .bk-match-profile {
+  min-height: 44px;
   border: 0;
   background: transparent;
   padding: 4px 8px;
@@ -1849,7 +1862,37 @@
     grid-row: 1;
   }
 }
+@container (max-width: 850px) {
+  .bk-match-row {
+    grid-template-columns: minmax(0, 1fr) 130px;
+  }
+  .bk-match-tags {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .bk-match-price {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
 @media (max-width: 520px) {
+  .bk-matching .bk-match-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .bk-match-sort {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .bk-root .bk-match-sort button {
+    min-height: 44px;
+  }
+  .bk-rebook-action button {
+    width: 100%;
+    white-space: normal;
+  }
   .bk-match-row {
     grid-template-columns: minmax(0, 1fr) 100px;
     padding: 16px;
@@ -1869,5 +1912,26 @@
   .bk-match-actions {
     grid-column: 2;
     grid-row: 3;
+  }
+}
+@container (max-width: 440px) {
+  .bk-match-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    gap: 12px;
+  }
+  .bk-match-person,
+  .bk-match-tags,
+  .bk-match-price,
+  .bk-match-actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .bk-match-price {
+    text-align: left;
+  }
+  .bk-match-actions button {
+    width: 100%;
+    min-height: 44px;
   }
 }

@@ -4,13 +4,7 @@ matching inspectors, estimates, supporting files and sending the request.
 */
 import "../styles/bookings.css";
 import React, { useEffect, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  MapPin,
-  Search,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowLeft, Check, Search, ShieldCheck } from "lucide-react";
 import {
   SERVICE_GROUPS,
   PROPERTY_TYPES,
@@ -167,7 +161,7 @@ export default function FindInspector({
     }
   }
   return (
-    <section className="bk-panel">
+    <section className={"bk-panel" + (stage === 1 ? " bk-matching" : "")}>
       <div className="bk-steps">
         {(chosenInspector
           ? ["Your property", "Inspector selected", "Review & request"]
@@ -308,28 +302,38 @@ export default function FindInspector({
         </form>
       ) : stage === 1 ? (
         <>
-          <header>
+          <header className="bk-match-header">
             <div>
-              <h2>Find the right person for your property.</h2>
+              <span className="bk-eyebrow">STEP 2 OF 3</span>
+              <h2>
+                Matching <em>inspectors.</em>
+              </h2>
               <p>
-                {matches.length} matching inspectors · {details.city} ·{" "}
-                {serviceSummary(details)}
+                {details.address}, {details.city} · {details.date}
+                {Number(details.budget) > 0 &&
+                  ` · Budget up to ${money(Number(details.budget))}`}
               </p>
             </div>
-            <select
+            <div
+              className="bk-match-sort"
+              role="group"
               aria-label="Sort inspectors"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
             >
-              <option value="fit">Best fit</option>
-              <option value="price">Lowest estimate</option>
-            </select>
+              <small>Sort</small>
+              <button
+                aria-pressed={sort === "fit"}
+                onClick={() => setSort("fit")}
+              >
+                Best fit
+              </button>
+              <button
+                aria-pressed={sort === "price"}
+                onClick={() => setSort("price")}
+              >
+                Lowest estimate
+              </button>
+            </div>
           </header>
-          <p>
-            Working hours are an indication, not a reservation. Existing
-            appointments are checked before confirming a booking. Estimates may
-            exclude additional fees.
-          </p>
           <button
             onClick={() => {
               setStage(0);
@@ -353,53 +357,60 @@ export default function FindInspector({
               </p>
             </div>
           )}
-          <div className="bk-card-grid">
+          <div className="bk-match-list">
             {matches.map((m, i) => (
-              <article className="bk-inspector" key={m.id}>
-                {m.id === preferred && (
-                  <span className="bk-badge">Your linked inspector</span>
-                )}
-                {sort === "fit" && i === 0 && (
-                  <span className="bk-badge">
-                    Best fit for your requirements
-                  </span>
-                )}
-                <div className="bk-profile-head">
+              <article className="bk-match-row" key={m.id}>
+                <div className="bk-match-person">
                   <ProfileAvatar
                     name={m.profile.name}
                     path={m.profile.photoPath}
                   />
                   <div>
                     <h3>{m.profile.name}</h3>
-                    <p>{m.profile.company}</p>
+                    <p>
+                      {[
+                        m.profile.company,
+                        m.profile.city,
+                        m.profile.years !== "" && m.profile.years != null
+                          ? `${m.profile.years} yrs`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
                   </div>
                 </div>
-                <p className="bk-location">
-                  <MapPin size={15} /> {m.profile.city}, {m.profile.province}
-                </p>
-                <ul>
-                  {m.reasons.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-                <p>
-                  {m.available
-                    ? "Preferred time fits working hours"
-                    : "Not available during your preferred time"}
-                </p>
-                <strong>{money(m.price)}</strong>
-                <small>
-                  Combined estimate · overlapping work may change the final
-                  quote
-                </small>
-                <div className="bk-actions">
+                <div className="bk-match-tags">
+                  <span>
+                    <Check size={13} /> Covers {details.city}
+                  </span>
+                  {m.available ? (
+                    <span title="Preferred time fits working hours; subject to confirmation">
+                      <Check size={13} /> Fits preferred time
+                    </span>
+                  ) : (
+                    <span className="is-unavailable">
+                      Unavailable at this time
+                    </span>
+                  )}
+                  {sort === "fit" && i === 0 && (
+                    <span>
+                      <Check size={13} /> Best fit
+                    </span>
+                  )}
+                  {sort === "price" && i === 0 && m.price !== null && (
+                    <span>
+                      <Check size={13} /> Lowest estimate
+                    </span>
+                  )}
+                  {m.id === preferred && <span>Your linked inspector</span>}
+                </div>
+                <div className="bk-match-price">
+                  <strong>{money(m.price)}</strong>
+                  {m.price !== null && <small>estimate</small>}
+                </div>
+                <div className="bk-match-actions">
                   <button
-                    onClick={() => setProfile(profile?.id === m.id ? null : m)}
-                  >
-                    View profile
-                  </button>
-                  <button
-                    className="bk-primary"
                     disabled={!m.available}
                     onClick={() => {
                       setSelected(m);
@@ -407,12 +418,25 @@ export default function FindInspector({
                       setError("");
                     }}
                   >
-                    Select <ArrowRight size={15} />
+                    Select
+                  </button>
+                  <button
+                    className="bk-match-profile"
+                    aria-expanded={profile?.id === m.id}
+                    onClick={() => setProfile(profile?.id === m.id ? null : m)}
+                  >
+                    View profile
                   </button>
                 </div>
               </article>
             ))}
           </div>
+          <p className="bk-match-note">
+            Working hours are an indication, not a reservation. Existing
+            appointments are checked before confirming a booking. Estimates may
+            exclude additional fees; overlapping work may change the final
+            quote.
+          </p>
           {profile && (
             <article ref={profileRef} className="bk-panel">
               <button onClick={() => setProfile(null)}>Close profile</button>

@@ -25,6 +25,7 @@ export default function ClientWorkspace({
         : "overview",
     ),
     [chosenInspector, setChosenInspector] = useState(null),
+    [retryRequest, setRetryRequest] = useState(null),
     [revision, setRevision] = useState(0),
     [error, setError] = useState("");
   useEffect(() => {
@@ -52,6 +53,7 @@ export default function ClientWorkspace({
     };
   }, [api]);
   function startBooking() {
+    setRetryRequest(null);
     setChosenInspector(null);
     setView("find");
     window.scrollTo(0, 0);
@@ -64,6 +66,7 @@ export default function ClientWorkspace({
     }
   }
   function bookWith(r) {
+    setRetryRequest(null);
     setChosenInspector(r);
     setView("find");
     window.scrollTo(0, 0);
@@ -150,13 +153,15 @@ export default function ClientWorkspace({
             api={api}
             onBook={bookWith}
             onMatch={() => {
+              setRetryRequest(null);
               setChosenInspector(null);
               setView("find");
             }}
           />
         ) : view === "find" ? (
           <FindInspector
-            key={chosenInspector?.id || "match"}
+            key={retryRequest?.id || chosenInspector?.id || "match"}
+            retryRequest={retryRequest}
             chosenInspector={chosenInspector}
             onBrowse={() => setView("browse")}
             user={user}
@@ -167,7 +172,17 @@ export default function ClientWorkspace({
             }}
           />
         ) : (
-          <BookingInbox key={revision} user={user} api={api} />
+          <BookingInbox
+            key={revision}
+            user={user}
+            api={api}
+            onFindAnother={(request) => {
+              setChosenInspector(null);
+              setRetryRequest(request);
+              setView("find");
+              window.scrollTo(0, 0);
+            }}
+          />
         )}
         <footer className="bk-footer">
           <Check size={16} /> Clear communication from first request to final

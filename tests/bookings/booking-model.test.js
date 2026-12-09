@@ -6,6 +6,7 @@ import {
   matchInspector,
   newRequest,
   rankInspectors,
+  rebookingDetails,
   validateRequest,
   zonedInstant,
 } from "../../src/features/bookings/model/booking-model.js";
@@ -35,6 +36,39 @@ const profile = {
   pricing: { [request.service]: { mode: "fixed", base: 425 } },
   experience: { [request.service]: "201+ inspections" },
 };
+test("rebooking preserves client details and uses the saved appointment without mutating the original", () => {
+  const original = {
+    id: "declined-request",
+    inspector_id: "previous-inspector",
+    details: {
+      ...request,
+      services: [request.service, "Pre-listing home inspection"],
+      notes: "Please use the side entrance.",
+      budget: "600",
+    },
+    starts_at: "2027-01-06T15:00:00Z",
+    ends_at: "2027-01-06T17:30:00Z",
+    timezone: "America/Toronto",
+  };
+  const copied = rebookingDetails(original);
+  assert.equal(copied.address, request.address);
+  assert.equal(copied.phone, request.phone);
+  assert.equal(copied.contactName, request.contactName);
+  assert.equal(copied.notes, original.details.notes);
+  assert.equal(copied.budget, "600");
+  assert.deepEqual(copied.services, original.details.services);
+  assert.equal(copied.date, "2027-01-06");
+  assert.equal(copied.time, "10:00");
+  assert.equal(copied.duration, "2.5");
+  assert.equal(copied.id, undefined);
+  assert.equal(copied.inspector_id, undefined);
+  copied.services.push("Another service");
+  assert.equal(original.details.services.length, 2);
+  assert.deepEqual(
+    rebookingDetails({ ...original, details: request }).services,
+    [request.service],
+  );
+});
 test("time zones respect winter, summer and half-hour offsets, and reject DST gaps", () => {
   assert.equal(
     zonedInstant("2027-01-05", "09:00", "America/Toronto"),

@@ -108,6 +108,19 @@ export function newRequest(user = {}) {
     notes: "",
   };
 }
+// Reuse the client's details, with the appointment's saved time and no old booking ID.
+export function rebookingDetails(request, user = {}) {
+  return {
+    ...newRequest(user),
+    ...structuredClone(request.details),
+    services: selectedServices(request.details),
+    ...timeParts(request.starts_at, request.timezone),
+    timezone: request.timezone,
+    duration: String(
+      (Date.parse(request.ends_at) - Date.parse(request.starts_at)) / 3600000,
+    ),
+  };
+}
 export function validateRequest(d, now = Date.now()) {
   const errors = [];
   if (d.address.trim().length < 5)

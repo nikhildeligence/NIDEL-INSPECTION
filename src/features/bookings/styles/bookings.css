@@ -1709,3 +1709,8 @@
   background: #5b3fa0;
   color: #fff;
 }
+.bk-rebook-action {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0 20px;
+}

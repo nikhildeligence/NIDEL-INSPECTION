@@ -22,6 +22,7 @@ import {
   money,
   newRequest,
   rankInspectors,
+  rebookingDetails,
   requestTimes,
   selectedServices,
   serviceSummary,
@@ -39,6 +40,7 @@ export default function FindInspector({
   user,
   onDone,
   chosenInspector,
+  retryRequest,
   onBrowse,
   api = service,
 }) {
@@ -55,6 +57,7 @@ export default function FindInspector({
             propertyType: chosenInspector.profile.propertyTypes?.[0] || "",
           }
         : {}),
+      ...(retryRequest ? rebookingDetails(retryRequest, user) : {}),
     })),
     [stage, setStage] = useState(0),
     [inspectors, setInspectors] = useState([]),
@@ -67,7 +70,13 @@ export default function FindInspector({
     [attachments, setAttachments] = useState([]),
     [sentRequest, setSentRequest] = useState(null);
   const preferred = new URLSearchParams(location.search).get("inspector");
-  const matches = rankInspectors(inspectors, details, sort);
+  const matches = rankInspectors(
+    inspectors.filter(
+      (inspector) => inspector.id !== retryRequest?.inspector_id,
+    ),
+    details,
+    sort,
+  );
   const profileRef = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -176,6 +185,13 @@ export default function FindInspector({
         ))}
       </div>
       <ErrorNotice error={error} />
+      {retryRequest && stage === 0 && (
+        <p role="status">
+          Your previous inspection details are filled in. Review them and find
+          another inspector. If your preferred date has passed, choose a new
+          one.
+        </p>
+      )}
       {stage === 0 ? (
         <form onSubmit={search}>
           <span className="bk-eyebrow">A CLEARER PICTURE STARTS HERE</span>

@@ -18,7 +18,7 @@ import { service } from "../services/api.js";
 import { Stars } from "../../reviews/Stars.jsx";
 import { firstName, starsText } from "../../reviews/review-model.js";
 
-export default function BookingInbox({ user, api = service }) {
+export default function BookingInbox({ user, api = service, onFindAnother }) {
   const [rows, setRows] = useState([]),
     // Client: request id -> stars given (null while reviews are unavailable).
     [ratings, setRatings] = useState(null),
@@ -149,50 +149,61 @@ export default function BookingInbox({ user, api = service }) {
             const Row = separatePage ? "a" : "button";
             const badge = badgeFor(r, user.id);
             return (
-              <Row
-                href={
-                  separatePage
-                    ? (user.role === "inspector"
-                        ? "/inspector/inspections/"
-                        : "/client/inspections/") + r.id
-                    : undefined
-                }
-                className={
-                  "bk-request " + (selected === r.id ? "selected" : "")
-                }
-                key={r.id}
-                onClick={
-                  separatePage
-                    ? undefined
-                    : () => setSelected(selected === r.id ? "" : r.id)
-                }
-              >
-                <span>
-                  <strong>{r.details.address}</strong>
-                  <small>
-                    {user.role === "inspector"
-                      ? r.client_name
-                      : r.inspector_name}{" "}
-                    · {formatTime(r.starts_at, r.timezone)} ({r.timezone})
-                    {r.report_number && " · Report no. " + r.report_number}
-                  </small>
-                </span>
-                {badge.key === "review_pending" && (
-                  <span className="rv-rate-cta">
-                    <Star size={14} aria-hidden="true" /> Rate{" "}
-                    {firstName(r.inspector_name)}
+              <React.Fragment key={r.id}>
+                <Row
+                  href={
+                    separatePage
+                      ? (user.role === "inspector"
+                          ? "/inspector/inspections/"
+                          : "/client/inspections/") + r.id
+                      : undefined
+                  }
+                  className={
+                    "bk-request " + (selected === r.id ? "selected" : "")
+                  }
+                  key={r.id}
+                  onClick={
+                    separatePage
+                      ? undefined
+                      : () => setSelected(selected === r.id ? "" : r.id)
+                  }
+                >
+                  <span>
+                    <strong>{r.details.address}</strong>
+                    <small>
+                      {user.role === "inspector"
+                        ? r.client_name
+                        : r.inspector_name}{" "}
+                      · {formatTime(r.starts_at, r.timezone)} ({r.timezone})
+                      {r.report_number && " · Report no. " + r.report_number}
+                    </small>
                   </span>
-                )}
-                {badge.key === "reviewed" && (
-                  <Stars
-                    value={r.my_review_rating}
-                    size={15}
-                    label={`You rated ${starsText(r.my_review_rating)}`}
-                  />
-                )}
-                <Badge status={badge.key} label={badge.label} />
-                <ArrowRight size={18} />
-              </Row>
+                  {badge.key === "review_pending" && (
+                    <span className="rv-rate-cta">
+                      <Star size={14} aria-hidden="true" /> Rate{" "}
+                      {firstName(r.inspector_name)}
+                    </span>
+                  )}
+                  {badge.key === "reviewed" && (
+                    <Stars
+                      value={r.my_review_rating}
+                      size={15}
+                      label={`You rated ${starsText(r.my_review_rating)}`}
+                    />
+                  )}
+                  <Badge status={badge.key} label={badge.label} />
+                  <ArrowRight size={18} />
+                </Row>
+                {r.status === "declined" &&
+                  r.client_id === user.id &&
+                  onFindAnother && (
+                    <div className="bk-rebook-action">
+                      <button onClick={() => onFindAnother(r)}>
+                        Find another inspector
+                      </button>
+                    </div>
+                  )}
+              </React.Fragment>
             );
           })
         ) : (

@@ -393,8 +393,21 @@ export default function InspectorProfile({
           : "Draft saved to Supabase. You can return whenever you’re ready.",
       );
       if ((exit || finish) && stamp === revision.current) {
-        if (finish && status !== "complete") setShowPublishPrompt(true);
-        else onExit();
+        if (finish) {
+          let listing;
+          try {
+            listing = await bookingService.listing(user.id);
+          } catch (e) {
+            setError(
+              "Your profile was saved, but its publishing status could not be checked. " +
+                bookingError(e),
+            );
+            return false;
+          }
+          if (stamp !== revision.current) return true;
+          if (!listing?.published) setShowPublishPrompt(true);
+          else onExit();
+        } else onExit();
       }
       return true;
     } catch (e) {

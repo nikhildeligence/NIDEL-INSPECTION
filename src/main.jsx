@@ -12,9 +12,20 @@ import "./features/themes/themes.css";
 import { AppRouter } from "./app/AppRouter.jsx";
 import ErrorBoundary from "./app/ErrorBoundary.jsx";
 import HomePage from "./features/home/HomePage.jsx";
+import PwaControls from "./app/PwaControls.jsx";
+
+// Only navigation failures get a connection screen. No app or API data is cached.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((error) => {
+      console.warn("App installation support could not start.", error);
+    });
+  });
+}
 
 createRoot(document.getElementById("root")).render(
   <ErrorBoundary>
+    <PwaControls />
     <AppRouter Home={HomePage} />
   </ErrorBoundary>,
 );
